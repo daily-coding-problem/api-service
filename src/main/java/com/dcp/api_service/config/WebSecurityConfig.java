@@ -61,6 +61,9 @@ public class WebSecurityConfig {
 				.requestMatchers(HttpMethod.GET, "/api/v1/problems/**", "/api/v1/study-plans/**").permitAll()
 				.requestMatchers(HttpMethod.HEAD, "/api/v1/problems/**", "/api/v1/study-plans/**").permitAll()
 				.requestMatchers(HttpMethod.POST, "/api/v1/subscriptions/subscribe", "/api/v1/subscriptions/unsubscribe").permitAll()
+				// The emailed link: these only show the confirm page
+				.requestMatchers(HttpMethod.GET, "/api/v1/subscriptions/unsubscribe").permitAll()
+				.requestMatchers(HttpMethod.HEAD, "/api/v1/subscriptions/unsubscribe").permitAll()
 				.anyRequest().access((authentication, context) ->
 					new AuthorizationDecision(carriesServiceToken(context.getRequest()))));
 		}

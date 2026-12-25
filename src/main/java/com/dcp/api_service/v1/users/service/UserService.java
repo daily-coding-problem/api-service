@@ -2,23 +2,30 @@ package com.dcp.api_service.v1.users.service;
 
 import com.dcp.api_service.v1.users.entities.User;
 import com.dcp.api_service.v1.users.repository.UserRepository;
+import com.dcp.api_service.v1.users.repository.UserStudyPlanRepository;
+import com.dcp.api_service.v1.users.repository.UserSubscriptionRepository;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 import java.sql.Timestamp;
 import java.time.LocalDateTime;
-import java.util.List;
 import java.util.UUID;
 
 @Service
 public class UserService {
 
 	private final UserRepository userRepository;
+	private final UserSubscriptionRepository userSubscriptionRepository;
+	private final UserStudyPlanRepository userStudyPlanRepository;
 
-	public UserService(UserRepository userRepository) {
+	public UserService(UserRepository userRepository, UserSubscriptionRepository userSubscriptionRepository,
+	                   UserStudyPlanRepository userStudyPlanRepository) {
 		this.userRepository = userRepository;
+		this.userSubscriptionRepository = userSubscriptionRepository;
+		this.userStudyPlanRepository = userStudyPlanRepository;
 	}
 
 	public User getUserByEmail(String email) {
@@ -48,6 +55,7 @@ public class UserService {
 		return userRepository.findByUnsubscribeToken(token);
 	}
 
+	@Transactional
 	public User deactivateAndAnonymizeUser(User user) {
 		// Deactivate user
 		user.setSubscribed(false);
@@ -59,8 +67,9 @@ public class UserService {
 		user.setPremium(false);
 		user.setUnsubscribeToken(null);
 		user.setUnsubscribeTokenExpiresAt(null);
-		user.setStudyPlans(List.of());
-		user.setSubscriptions(List.of());
+		// Through the repositories: Hibernate rejects a new list in place of an orphan-removing collection
+		userStudyPlanRepository.deleteUserStudyPlanByUserId(user.getId());
+		userSubscriptionRepository.deleteUserSubscriptionByUserId(user.getId());
 
 		// Mark the user as anonymized and set the timestamp
 		user.setAnonymized(true);

@@ -66,6 +66,12 @@ public class BatchProcessingService {
 			// Reset the `isProcessing` flag for processed users after all tasks complete
 			processedUsers.forEach(user -> {
 				user.setProcessing(false);  // Reset processing flag
+
+				// This copy predates the batch: saving it over an unsubscribe made meanwhile would restore the address
+				if (!user.isAnonymized() && userRepository.isStoredAsAnonymized(user.getId())) {
+					return;
+				}
+
 				userRepository.save(user);  // Unlock the record after processing
 				logger.info("Finished processing user: {}. Reset processing flag.", user.getEmail());
 			});

@@ -1,40 +1,59 @@
 package com.dcp.api_service.v1.subscriptions.controller;
 
 import com.dcp.api_service.v1.subscriptions.service.SubscriptionService;
-import com.dcp.api_service.v1.users.entities.User;
-import com.dcp.api_service.v1.users.exceptions.UserNotFoundException;
-import com.dcp.api_service.v1.users.service.UserService;
-import com.dcp.api_service.utilities.TokenUtil;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.http.converter.HttpMessageNotReadableException;
-import org.springframework.validation.annotation.Validated;
 import org.springframework.web.HttpMediaTypeNotSupportedException;
 import org.springframework.web.bind.annotation.*;
-
-import java.sql.Timestamp;
-import java.time.LocalDateTime;
 
 @RestController
 @RequestMapping("/api/v1/subscriptions")
 public class SubscriptionController {
 	private static final Logger logger = LoggerFactory.getLogger(SubscriptionController.class);
 
-	private final UserService userService;
+	// A mail scanner opens every link it sees, so a visit only shows this page and the button does the work.
+	// The form has no action, which posts back to the address opened, token included, without echoing it
+	private static final String CONFIRM_PAGE = """
+		<!doctype html>
+		<html lang="en">
+		<head>
+		<meta charset="utf-8">
+		<meta name="viewport" content="width=device-width, initial-scale=1">
+		<title>Unsubscribe - Daily Coding Problem</title>
+		<style>
+		body { font-family: system-ui, sans-serif; max-width: 28rem; margin: 4rem auto; padding: 0 1rem; }
+		button { font: inherit; padding: .6rem 1.2rem; cursor: pointer; }
+		</style>
+		</head>
+		<body>
+		<h1>Unsubscribe from Daily Coding Problem?</h1>
+		<p>You will stop receiving the daily problem emails.</p>
+		<form method="post">
+		<button type="submit">Unsubscribe</button>
+		</form>
+		</body>
+		</html>
+		""";
+
 	private final SubscriptionService subscriptionService;
 
-	public SubscriptionController(UserService userService, SubscriptionService subscriptionService) {
-		this.userService = userService;
+	public SubscriptionController(SubscriptionService subscriptionService) {
 		this.subscriptionService = subscriptionService;
 	}
 
 	@PostMapping("/subscribe")
-	public ResponseEntity<String> subscribeUser(@RequestBody @Validated User user) {
+	public ResponseEntity<String> subscribeUser(@RequestBody SubscribeRequest request) {
+		if (request.email() == null || request.email().isBlank()) {
+			return handleUnreadableRequest();
+		}
+
 		// Every outcome answers alike: any difference tells a stranger whether an address is on the list
 		try {
-			register(user);
+			subscriptionService.register(request.email(), request.timezone());
 		} catch (RuntimeException e) {
 			// The type only, because a database message can quote the address
 			logger.warn("Subscribe did not complete: {}", e.getClass().getName());
@@ -49,45 +68,15 @@ public class SubscriptionController {
 		return ResponseEntity.badRequest().body("Invalid subscription request.");
 	}
 
-	private void register(User user) {
-		// Only what a visitor may choose: an id would overwrite that subscriber, and other fields grant premium
-		User newUser = new User();
-		newUser.setEmail(user.getEmail());
-		newUser.setTimezone(user.getTimezone());
-		newUser.setCreatedAt(Timestamp.valueOf(LocalDateTime.now()));
-		User savedUser = userService.saveUser(newUser);
-
-		if (savedUser == null) {
-			throw new UserNotFoundException("User could not be saved.");
-		}
-
-		// Generate a secure unsubscribe token and store it
-		String unsubscribeToken = TokenUtil.generateSecureToken();
-		savedUser.setUnsubscribeToken(unsubscribeToken);
-		savedUser.setUnsubscribeTokenExpiresAt(Timestamp.valueOf(LocalDateTime.now().plusDays(7))); // Token valid for 7 days
-		userService.saveUser(savedUser); // Save token to user record
-
-		// Subscribe user to default plan
-		subscriptionService.subscribeUserToDefaultPlan(savedUser);
+	@GetMapping(value = "/unsubscribe", produces = MediaType.TEXT_HTML_VALUE)
+	public String confirmUnsubscribe() {
+		return CONFIRM_PAGE;
 	}
 
 	@PostMapping("/unsubscribe")
-	public ResponseEntity<?> unsubscribeUser(@RequestParam String token) {
-		// Find user by token
-		User user = userService.findUserByUnsubscribeToken(token);
-
-		if (user == null || user.getUnsubscribeTokenExpiresAt().before(Timestamp.valueOf(LocalDateTime.now()))) {
+	public ResponseEntity<String> unsubscribeUser(@RequestParam String token) {
+		if (!subscriptionService.unsubscribe(token)) {
 			return ResponseEntity.badRequest().body("Invalid or expired unsubscribe token.");
-		}
-
-		// Deactivate and anonymize user
-		// This is done so that the user's data is not completely deleted from the system
-		// This is useful for analytics and reporting purposes
-		// Also, as part of GDPR compliance, the user's data is anonymized
-		User deletedUser = userService.deactivateAndAnonymizeUser(user);
-
-		if (deletedUser == null) {
-			throw new UserNotFoundException("User could not be deleted.");
 		}
 
 		return ResponseEntity.ok("Successfully unsubscribed.");

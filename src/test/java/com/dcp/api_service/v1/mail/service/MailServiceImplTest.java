@@ -2,7 +2,6 @@ package com.dcp.api_service.v1.mail.service;
 
 import com.dcp.api_service.config.properties.Properties;
 import com.dcp.api_service.v1.mail.entities.Email;
-import com.dcp.api_service.v1.users.entities.User;
 import org.junit.jupiter.api.Test;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpMethod;
@@ -28,13 +27,11 @@ class MailServiceImplTest {
 	@Test
 	void sendsTheTokenOnEveryCall() {
 		MailService mail = serviceWithToken("made-up-secret");
-		expectSigned(HttpMethod.POST, "/problem/made-up?provide_solution=false");
-		expectSigned(HttpMethod.GET, "/problem/made-up?provide_solution=true");
+		expectSigned(HttpMethod.POST, "/problem/made-up");
 		expectSigned(HttpMethod.GET, "/problem/random?provide_solution=false");
-		expectSigned(HttpMethod.POST, "/send/problem/random");
+		expectSigned(HttpMethod.POST, "/send");
 
-		mail.getEmailContentForProblem("made-up", new User());
-		mail.getEmailContentForProblem("made-up", true);
+		mail.getEmailContentForProblem("made-up", "made-up-token", false);
 		mail.getEmailContentForRandomProblem(false);
 		mail.sendEmail(new Email());
 
@@ -44,7 +41,7 @@ class MailServiceImplTest {
 	@Test
 	void sendsNoHeaderWhenTheTokenIsUnset() {
 		MailService mail = serviceWithToken("");
-		server.expect(requestTo(MAIL + "/send/problem/random"))
+		server.expect(requestTo(MAIL + "/send"))
 			.andExpect(headerDoesNotExist(HttpHeaders.AUTHORIZATION))
 			.andRespond(withSuccess());
 

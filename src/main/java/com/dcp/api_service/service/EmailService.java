@@ -19,7 +19,7 @@ public class EmailService {
 		Email problemEmail = new Email();
 		problemEmail.setTo(user.getEmail());
 		problemEmail.setSubject("Daily Coding Problem - " + problem.getTitle());
-		String problemContent = mailService.getEmailContentForProblem(problem.getSlug(), false);
+		String problemContent = mailService.getEmailContentForProblem(problem.getSlug(), user.getUnsubscribeToken(), false);
 		problemEmail.setHtml(problemContent);
 
 		mailService.sendEmail(problemEmail);
@@ -29,7 +29,7 @@ public class EmailService {
 		Email solutionEmail = new Email();
 		solutionEmail.setTo(user.getEmail());
 		solutionEmail.setSubject("Daily Coding Problem Solution - " + problem.getTitle());
-		String solutionContent = mailService.getEmailContentForProblem(problem.getSlug(), true);
+		String solutionContent = mailService.getEmailContentForProblem(problem.getSlug(), user.getUnsubscribeToken(), true);
 		solutionEmail.setHtml(solutionContent);
 
 		mailService.sendEmail(solutionEmail);
