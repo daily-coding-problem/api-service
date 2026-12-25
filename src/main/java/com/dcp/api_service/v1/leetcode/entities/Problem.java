@@ -24,13 +24,9 @@ public class Problem {
 	private String content;
 	private String difficulty;
 
-	@ElementCollection
+	// Array columns on this table, which leetcode-scraper fills; an @ElementCollection would read side tables nothing writes
 	private List<String> topics;
-
-	@ElementCollection
 	private List<String> companies;
-
-	@ElementCollection
 	private List<String> hints;
 
 	private String link;
