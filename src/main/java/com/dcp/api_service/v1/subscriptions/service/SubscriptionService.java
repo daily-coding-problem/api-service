@@ -35,20 +35,16 @@ public class SubscriptionService {
 		this.userService = userService;
 	}
 
-	// One transaction: a part-stored address would be refused as already known on every retry
+	// One transaction: a part-stored address would be skipped as already known on every retry
 	@Transactional
 	public void register(String email, String timezone) {
 		Timestamp now = Timestamp.valueOf(LocalDateTime.now());
+		User savedUser = userService.addSubscriber(email, timezone, now, TokenUtil.generateSecureToken(),
+			Timestamp.valueOf(LocalDateTime.now().plusDays(7)));
 
-		// Built here from these two values only, so no caller can name an existing record or set its state
-		User user = new User();
-		user.setEmail(email);
-		user.setTimezone(timezone);
-		user.setCreatedAt(now);
-		user.setSubscribed(true);
-		user.setUnsubscribeToken(TokenUtil.generateSecureToken());
-		user.setUnsubscribeTokenExpiresAt(Timestamp.valueOf(LocalDateTime.now().plusDays(7)));
-		User savedUser = userService.saveUser(user);
+		if (savedUser == null) {
+			return;
+		}
 
 		StudyPlan defaultPlan = defaultPlan();
 

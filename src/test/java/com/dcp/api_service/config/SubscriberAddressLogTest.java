@@ -20,7 +20,11 @@ import org.springframework.test.web.client.MockRestServiceServer;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.web.client.RestTemplate;
 
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.time.Instant;
+import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.awaitility.Awaitility.await;
@@ -39,8 +43,10 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 // Intent: the user's ask - no log line holds a subscriber's email address after a sign-up, a daily mailing or an
-// unsubscribe, because the log outlives the record that an unsubscribe anonymizes.
-// Needs a database made from schema.sql, given by the DB_* variables; every record here is made up.
+// unsubscribe, because the log outlives the record that an unsubscribe anonymizes. After a repeated sign-up that goes
+// for the PostgreSQL server's own log too.
+// Needs a database made from schema.sql, given by the DB_* variables, with DB_LOG naming its server's log file;
+// scripts/with-postgres.sh sets them all. Every record here is made up.
 @SpringBootTest(properties = "properties.services.mail.url=http://mail.invalid")
 @AutoConfigureMockMvc
 @ExtendWith(OutputCaptureExtension.class)
@@ -98,12 +104,16 @@ class SubscriberAddressLogTest {
 
 		signUp(email);
 		signUp(email);
-		// The second one is stored after its answer, and refused as already known
-		await().until(() -> log.getAll().contains("Subscribe did not complete"));
+		// Sign-ups are handled after their answer, one at a time and in order, so once this one is stored the
+		// repeated one has been handled
+		signUp("bo" + DOMAIN);
+		await().until(() -> jdbc.queryForObject("SELECT COUNT(*) FROM users WHERE email = ?", Integer.class,
+			"bo" + DOMAIN) == 1);
 		String token = jdbc.queryForObject("SELECT unsubscribe_token FROM users WHERE email = ?", String.class, email);
 		mockMvc.perform(post("/api/v1/subscriptions/unsubscribe?token=" + token)).andExpect(status().isOk());
 
 		assertThat(log.getAll()).doesNotContain(DOMAIN);
+		assertThat(databaseServerLog()).doesNotContain(DOMAIN);
 	}
 
 	@Test
@@ -132,6 +142,18 @@ class SubscriberAddressLogTest {
 
 		mail.verify();
 		assertThat(log.getAll()).contains("Error processing user").doesNotContain(DOMAIN);
+	}
+
+	// Has the server write a line first and looks for it, because another file would hold no address either
+	private String databaseServerLog() throws IOException {
+		String file = System.getenv("DB_LOG");
+		assertThat(file).as("DB_LOG, the database server's log file, which scripts/with-postgres.sh sets").isNotNull();
+		String marker = "made-up marker " + UUID.randomUUID();
+		jdbc.execute("DO $$ BEGIN RAISE LOG '" + marker + "'; END $$");
+
+		String log = Files.readString(Path.of(file));
+		assertThat(log).contains(marker);
+		return log;
 	}
 
 	private void signUp(String email) throws Exception {
