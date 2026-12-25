@@ -27,8 +27,8 @@ services:
     networks:
         - dcp
 
-  # The below two services are for testing purposes only
-  # They are required to test the application in a CI environment
+  # Local PostgreSQL for development. The checks start their own throwaway database
+  # (scripts/with-postgres.sh) and do not use this service.
 
   db:
     image: postgres:latest
@@ -43,22 +43,6 @@ services:
         - ./src/main/resources/schema.sql:/docker-entrypoint-initdb.d/init.sql
     env_file:
         - .env
-
-  github-action-maven-test:
-    build:
-        context: .
-        dockerfile: .github/workflows/Dockerfile
-    depends_on:
-        - db
-    environment:
-        - DB_HOST=db
-        - DB_PORT=5432
-        - DB_NAME=testdb
-        - DB_USERNAME=${DB_USERNAME}
-        - DB_PASSWORD=${DB_PASSWORD}
-    env_file:
-        - .env
-    command: ["mvn", "test", "-Dspring.profiles.active=test"]
 
 volumes:
     postgres_data:

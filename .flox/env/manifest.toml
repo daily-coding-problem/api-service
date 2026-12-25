@@ -1,0 +1,18 @@
+schema-version = "1.12.0"
+
+[install]
+git.pkg-path = "git"
+jdk.pkg-path = "temurin-bin-22"
+jdk.pkg-group = "jdk"
+maven.pkg-path = "maven"
+maven.pkg-group = "maven"
+postgresql.pkg-path = "postgresql_17"
+postgresql.pkg-group = "postgres"
+
+[hook]
+on-activate = """
+export JAVA_HOME="$(dirname "$(dirname "$(readlink -f "$FLOX_ENV/bin/java")")")"
+"""
+
+[options]
+systems = ["aarch64-darwin", "aarch64-linux", "x86_64-linux"]

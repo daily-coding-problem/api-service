@@ -1,4 +1,4 @@
-# API Service [![Java CI with Maven](https://github.com/daily-coding-problem/api-service/actions/workflows/maven.yml/badge.svg)](https://github.com/daily-coding-problem/api-service/actions/workflows/maven.yml)
+# API Service
 [![License: PolyForm Shield 1.0.0](https://img.shields.io/badge/License-PolyForm%20Shield%201.0.0-blue.svg)](https://polyformproject.org/licenses/shield/1.0.0/)
 
 ![Docker](https://img.shields.io/badge/-Docker-2496ED?style=flat-square&logo=Docker&logoColor=white)
@@ -92,19 +92,15 @@ mvn spring-boot:run
 
 ## Running Tests
 
-Run the tests with the following command:
+Run the checks from inside this repository's Flox environment (`flox activate`), with [Bellows](https://github.com/cinderwood-labs/bellows):
 
 ```sh
-mvn test -Dspring.profiles.active=test
+bellows verify --repository daily-coding-problem/api-service --base origin/main --profile local
 ```
 
-### Test the GitHub Actions via _Docker_
+This runs the Maven build, then the tests with the `test` profile against a throwaway PostgreSQL 17 that is started on `127.0.0.1` and deleted afterwards.
 
-To test the GitHub Actions via _Docker_, execute the following:
-
-```sh
-docker compose down -v && docker compose up --build db github-action-maven-test
-```
+The hosted check this replaces ran by itself on GitHub's Ubuntu runners for every push and pull request to `main`, reported its result on the pull request, and read the `DB_USERNAME` and `DB_PASSWORD` repository secrets. This check does none of that: it runs only when you run it, on your computer, and reports nothing to GitHub.
 
 ## License
 
