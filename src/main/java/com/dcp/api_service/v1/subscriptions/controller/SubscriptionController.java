@@ -50,8 +50,12 @@ public class SubscriptionController {
 	}
 
 	private void register(User user) {
-		user.setCreatedAt(Timestamp.valueOf(LocalDateTime.now()));
-		User savedUser = userService.saveUser(user);
+		// Only what a visitor may choose: an id would overwrite that subscriber, and other fields grant premium
+		User newUser = new User();
+		newUser.setEmail(user.getEmail());
+		newUser.setTimezone(user.getTimezone());
+		newUser.setCreatedAt(Timestamp.valueOf(LocalDateTime.now()));
+		User savedUser = userService.saveUser(newUser);
 
 		if (savedUser == null) {
 			throw new UserNotFoundException("User could not be saved.");
