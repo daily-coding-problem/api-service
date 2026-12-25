@@ -76,10 +76,8 @@ public class SubscriptionService {
 			return false;
 		}
 
-		// Deactivate and anonymize user
-		// This is done so that the user's data is not completely deleted from the system
-		// This is useful for analytics and reporting purposes
-		// Also, as part of GDPR compliance, the user's data is anonymized
+		// Anonymized now for GDPR, not deleted, so reports can still count the record until AnonymizedUserCleanupHandler
+		// deletes it 30 days later
 		userService.deactivateAndAnonymizeUser(user);
 		return true;
 	}
