@@ -56,7 +56,7 @@ public class UserProblemService {
 		Problem nextProblem = getNextUnseenOrPendingProblem(user);
 
 		if (nextProblem == null) {
-			logger.info("No unseen or pending problems left for user: {}", user.getEmail());
+			logger.info("No unseen or pending problems left for user: {}", user.getId());
 			return;
 		}
 
@@ -64,7 +64,7 @@ public class UserProblemService {
 		boolean userHasSeenProblem = userSeenProblemOpt.isPresent();
 
 		if (!userHasSeenProblem) {
-			logger.info("Sending problem {} to user: {}", nextProblem.getTitle(), user.getEmail());
+			logger.info("Sending problem {} to user: {}", nextProblem.getTitle(), user.getId());
 			send(user, nextProblem, new UnconfirmedEmail(nextProblem.getId(), "PROBLEM_SENT", Instant.now()), unconfirmed);
 			return;
 		}
@@ -73,12 +73,12 @@ public class UserProblemService {
 
 		if (user.isPremium() && "PROBLEM_SENT".equals(userSeenProblem.getStatus()) &&
 			DateUtil.isOneDayLater(userSeenProblem.getProblemSentAt())) {
-			logger.info("Sending solution for problem {} to premium user: {}", nextProblem.getTitle(), user.getEmail());
+			logger.info("Sending solution for problem {} to premium user: {}", nextProblem.getTitle(), user.getId());
 			send(user, nextProblem, new UnconfirmedEmail(nextProblem.getId(), "SOLUTION_SENT", Instant.now()), unconfirmed);
 			return;
 		}
 
-		logger.info("No further actions required for user: {}", user.getEmail());
+		logger.info("No further actions required for user: {}", user.getId());
 	}
 
 	// Asks for the email chosen the first time. Choosing anew could pick another one, such as a solution that has come
@@ -93,7 +93,7 @@ public class UserProblemService {
 
 		// Checked for each email, because a round can start late and take hours
 		if (email.firstAskedAt().plus(REPEATS_ARE_SAFE_FOR).isBefore(Instant.now())) {
-			logger.warn("Not asking again for user: {}. A repeat may no longer be safe.", user.getEmail());
+			logger.warn("Not asking again for user: {}. A repeat may no longer be safe.", user.getId());
 			return;
 		}
 
@@ -104,7 +104,7 @@ public class UserProblemService {
 		}
 
 		Problem problem = problemRepository.findById(email.problemId()).orElseThrow();
-		logger.info("Asking again for the {} email of problem {} to user: {}", email.status(), problem.getTitle(), user.getEmail());
+		logger.info("Asking again for the {} email of problem {} to user: {}", email.status(), problem.getTitle(), user.getId());
 		send(user, problem, email, unconfirmed);
 	}
 
@@ -177,7 +177,7 @@ public class UserProblemService {
 
 				// If the problem has not been seen, return it
 				if (seenProblemOpt.isEmpty()) {
-					logger.debug("Found unseen problem: {} for user: {}", problem.getTitle(), user.getEmail());
+					logger.debug("Found unseen problem: {} for user: {}", problem.getTitle(), user.getId());
 					return problem;
 				}
 
@@ -185,18 +185,18 @@ public class UserProblemService {
 
 				// Check if the user is premium and if the problem is pending
 				if (user.isPremium() && "PROBLEM_SENT".equals(seenProblem.getStatus()) && DateUtil.isOneDayLater(seenProblem.getProblemSentAt())) {
-					logger.debug("Found pending problem: {} for premium user: {}", problem.getTitle(), user.getEmail());
+					logger.debug("Found pending problem: {} for premium user: {}", problem.getTitle(), user.getId());
 					return problem;
 				}
 			}
 
 			// If all problems in this study plan have been seen and the solutions have been sent, mark it as finished
 			markStudyPlanAsFinished(userStudyPlan);
-			logger.info("Marked study plan {} as finished for user: {}", userStudyPlan.getStudyPlanId(), user.getEmail());
+			logger.info("Marked study plan {} as finished for user: {}", userStudyPlan.getStudyPlanId(), user.getId());
 		}
 
 		// Return null if no unseen or pending problems are found
-		logger.info("No unseen or pending problems found for user: {}", user.getEmail());
+		logger.info("No unseen or pending problems found for user: {}", user.getId());
 		return null;
 	}
 

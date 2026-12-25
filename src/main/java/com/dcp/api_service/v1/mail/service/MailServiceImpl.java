@@ -6,6 +6,8 @@ import org.springframework.http.HttpEntity;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpMethod;
 import org.springframework.stereotype.Service;
+import org.springframework.web.client.RestClientException;
+import org.springframework.web.client.RestClientResponseException;
 import org.springframework.web.client.RestTemplate;
 import org.springframework.web.util.UriComponentsBuilder;
 
@@ -53,6 +55,12 @@ public class MailServiceImpl implements MailService {
 			headers.setBearerAuth(serviceToken);
 		}
 
-		return restTemplate.exchange(url, method, new HttpEntity<>(body, headers), responseType).getBody();
+		try {
+			return restTemplate.exchange(url, method, new HttpEntity<>(body, headers), responseType).getBody();
+		} catch (RestClientResponseException e) {
+			// Without e as the cause: its message is the mail-service's whole answer, the jobs log what this throws, and
+			// Resend quotes an email address in some refusals. The mail-service's own log has the reason
+			throw new RestClientException("The mail-service answered " + e.getStatusCode() + " to " + method + " " + url);
+		}
 	}
 }

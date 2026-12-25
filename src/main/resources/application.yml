@@ -12,6 +12,10 @@ spring:
         username: ${DB_USERNAME}
         password: ${DB_PASSWORD}
         driver-class-name: org.postgresql.Driver
+        hikari:
+            data-source-properties:
+                # PostgreSQL's error detail quotes the value it refused, such as an address that is already on the list
+                logServerErrorDetail: false
     jpa:
         hibernate:
             ddl-auto: none # Prevents Hibernate from dropping, creating, or modifying tables
@@ -24,6 +28,9 @@ spring:
                     wrap_result_sets: false
                 cache:
                     use_query_cache: false
+    mvc:
+        # devtools turns this on. It logs why a request was unreadable, which can quote the address in a sign-up
+        log-resolved-exception: false
 
 logging:
     level:
