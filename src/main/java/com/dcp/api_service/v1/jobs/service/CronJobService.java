@@ -31,8 +31,7 @@ public class CronJobService {
 	}
 
 	public void updateLastRunAt(CronJob cronJob) {
-		cronJob.setLastRunAt(Timestamp.valueOf(LocalDateTime.now()));
-		cronJobRepository.save(cronJob);
+		cronJobRepository.updateLastRunAt(cronJob.getId(), Timestamp.valueOf(LocalDateTime.now()));
 	}
 
 	public void updateNextRunAt(CronJob cronJob) {
@@ -50,8 +49,7 @@ public class CronJobService {
 
 			if (nextExecution.isPresent()) {
 				ZonedDateTime nextRunTime = nextExecution.get();
-				cronJob.setNextRunAt(Timestamp.valueOf(nextRunTime.toLocalDateTime()));
-				cronJobRepository.save(cronJob);
+				cronJobRepository.updateNextRunAt(cronJob.getId(), Timestamp.valueOf(nextRunTime.toLocalDateTime()));
 			} else {
 				// If no next execution is found, log a warning
 				logger.info("Could not calculate next execution time for cron job: {}", cronJob.getName());
