@@ -2,13 +2,14 @@ package com.dcp.api_service.v1.mail.service;
 
 import com.dcp.api_service.config.properties.Properties;
 import com.dcp.api_service.v1.mail.entities.Email;
-import com.dcp.api_service.v1.users.entities.User;
 import org.springframework.http.HttpEntity;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpMethod;
 import org.springframework.stereotype.Service;
 import org.springframework.web.client.RestTemplate;
 import org.springframework.web.util.UriComponentsBuilder;
+
+import java.util.Map;
 
 @Service
 public class MailServiceImpl implements MailService {
@@ -20,19 +21,14 @@ public class MailServiceImpl implements MailService {
 		this.properties = properties;
 	}
 
+	// Only this form of the route puts an unsubscribe link in the email. The mail-service reads "premium"
+	// as whether to include the solution
 	@Override
-	public String getEmailContentForProblem(String slug, User user) {
-		String url = properties.getServices().getMail().getUrl() + "/api/v1/mail/problem/" + slug + "?provide_solution=" + user.isPremium();
-		UriComponentsBuilder uriBuilder = UriComponentsBuilder.fromHttpUrl(url);
+	public String getEmailContentForProblem(String slug, String unsubscribeToken, boolean provideSolution) {
+		String url = properties.getServices().getMail().getUrl() + "/api/v1/mail/problem/" + slug;
+		Map<String, Object> recipient = Map.of("unsubscribeToken", unsubscribeToken, "premium", provideSolution);
 
-		return call(HttpMethod.POST, uriBuilder.toUriString(), user, String.class);
-	}
-
-	@Override
-	public String getEmailContentForProblem(String slug, boolean provideSolution) {
-		String url = properties.getServices().getMail().getUrl() + "/api/v1/mail/problem/" + slug + "?provide_solution=" + provideSolution;
-		UriComponentsBuilder uriBuilder = UriComponentsBuilder.fromHttpUrl(url);
-		return call(HttpMethod.GET, uriBuilder.toUriString(), null, String.class);
+		return call(HttpMethod.POST, url, recipient, String.class);
 	}
 
 	@Override
@@ -44,7 +40,7 @@ public class MailServiceImpl implements MailService {
 
 	@Override
 	public void sendEmail(Email email) {
-		String url = properties.getServices().getMail().getUrl() + "/api/v1/mail/send/problem/random";
+		String url = properties.getServices().getMail().getUrl() + "/api/v1/mail/send";
 		call(HttpMethod.POST, url, email, Void.class);
 	}
 

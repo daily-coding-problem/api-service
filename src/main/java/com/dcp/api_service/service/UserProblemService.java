@@ -6,12 +6,15 @@ import com.dcp.api_service.v1.leetcode.repository.StudyPlanProblemRepository;
 import com.dcp.api_service.v1.users.entities.User;
 import com.dcp.api_service.v1.users.entities.UserSeenProblems;
 import com.dcp.api_service.v1.users.entities.UserStudyPlan;
+import com.dcp.api_service.v1.users.repository.UserRepository;
 import com.dcp.api_service.v1.users.repository.UserSeenProblemsRepository;
 import com.dcp.api_service.v1.users.repository.UserStudyPlanRepository;
 import com.dcp.api_service.utilities.DateUtil;
+import com.dcp.api_service.utilities.TokenUtil;
 import org.springframework.stereotype.Service;
 
 import java.sql.Timestamp;
+import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Optional;
 
@@ -25,15 +28,18 @@ public class UserProblemService {
 	private final UserStudyPlanRepository userStudyPlanRepository;
 
 	private final EmailService emailService;
+	private final UserRepository userRepository;
 
 	private static final Logger logger = LoggerFactory.getLogger(UserProblemService.class);
 
 	public UserProblemService(UserSeenProblemsRepository userSeenProblemsRepository, StudyPlanProblemRepository studyPlanProblemRepository,
-	                      UserStudyPlanRepository userStudyPlanRepository, EmailService emailService) {
+	                      UserStudyPlanRepository userStudyPlanRepository, EmailService emailService,
+	                      UserRepository userRepository) {
 		this.userSeenProblemsRepository = userSeenProblemsRepository;
 		this.studyPlanProblemRepository = studyPlanProblemRepository;
 		this.userStudyPlanRepository = userStudyPlanRepository;
 		this.emailService = emailService;
+		this.userRepository = userRepository;
 	}
 
 	public void processUserProblem(User user) {
@@ -49,6 +55,7 @@ public class UserProblemService {
 
 		if (!userHasSeenProblem) {
 			logger.info("Sending problem {} to user: {}", nextProblem.getTitle(), user.getEmail());
+			renewUnsubscribeToken(user);
 			emailService.sendProblem(user, nextProblem);
 			markProblemAsSeen(user, nextProblem, "PROBLEM_SENT");
 			return;
@@ -59,6 +66,7 @@ public class UserProblemService {
 		if (user.isPremium() && "PROBLEM_SENT".equals(userSeenProblem.getStatus()) &&
 			DateUtil.isOneDayLater(userSeenProblem.getProblemSentAt())) {
 			logger.info("Sending solution for problem {} to premium user: {}", nextProblem.getTitle(), user.getEmail());
+			renewUnsubscribeToken(user);
 			emailService.sendSolution(user, nextProblem);
 			markProblemAsSeen(user, nextProblem, "SOLUTION_SENT");
 			return;
@@ -67,9 +75,22 @@ public class UserProblemService {
 		logger.info("No further actions required for user: {}", user.getEmail());
 	}
 
+	// Stored before the email leaves, so the link in it works for a week from now
+	private void renewUnsubscribeToken(User user) {
+		Timestamp now = Timestamp.valueOf(LocalDateTime.now());
+
+		if (user.getUnsubscribeToken() == null || user.getUnsubscribeTokenExpiresAt().before(now)) {
+			user.setUnsubscribeToken(TokenUtil.generateSecureToken());
+		}
+
+		user.setUnsubscribeTokenExpiresAt(Timestamp.valueOf(LocalDateTime.now().plusDays(7)));
+		userRepository.updateUnsubscribeToken(user.getId(), user.getUnsubscribeToken(), user.getUnsubscribeTokenExpiresAt());
+	}
+
 	private Problem getNextUnseenOrPendingProblem(User user) {
 		// Iterate over all study plans of the user
-		for (UserStudyPlan userStudyPlan : user.getStudyPlans()) {
+		// Queried, because this runs off the request thread where user.getStudyPlans() cannot load
+		for (UserStudyPlan userStudyPlan : userStudyPlanRepository.findByUserId(user.getId())) {
 			if (userStudyPlan.getFinishedAt() != null) {
 				logger.debug("Skipping finished study plan: {}", userStudyPlan.getStudyPlanId());
 				continue; // Skip finished study plans
@@ -77,6 +98,11 @@ public class UserProblemService {
 
 			// Fetch all problems associated with the current study plan
 			List<StudyPlanProblem> problems = studyPlanProblemRepository.findByStudyPlanId(userStudyPlan.getStudyPlanId());
+
+			// A plan whose problems are not loaded yet is waiting, not finished
+			if (problems.isEmpty()) {
+				continue;
+			}
 
 			for (StudyPlanProblem studyPlanProblem : problems) {
 				Problem problem = studyPlanProblem.getProblem();

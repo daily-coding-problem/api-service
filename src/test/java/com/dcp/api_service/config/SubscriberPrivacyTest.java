@@ -4,7 +4,6 @@ import com.dcp.api_service.config.properties.Properties;
 import com.dcp.api_service.v1.subscriptions.controller.SubscriptionController;
 import com.dcp.api_service.v1.subscriptions.service.SubscriptionService;
 import com.dcp.api_service.v1.users.controller.UserController;
-import com.dcp.api_service.v1.users.entities.User;
 import com.dcp.api_service.v1.users.service.UserService;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -26,7 +25,6 @@ import java.net.URI;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.verifyNoInteractions;
-import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.request;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
@@ -70,18 +68,15 @@ class SubscriberPrivacyTest {
 
 	@Test
 	void subscribeReturnsNoRecordForANewAddress() throws Exception {
-		User saved = new User();
-		saved.setEmail("ada.madeup@example.test");
-		when(userService.saveUser(any())).thenReturn(saved);
-
 		expectTheOneAnswer(subscribe());
 	}
 
 	@Test
 	void subscribeAnswersAKnownAddressLikeANewOne() throws Exception {
-		when(userService.saveUser(any())).thenThrow(new DataIntegrityViolationException(
+		doThrow(new DataIntegrityViolationException(
 			"ERROR: duplicate key value violates unique constraint \"users_email_key\" " +
-				"Detail: Key (email)=(ada.madeup@example.test) already exists."));
+				"Detail: Key (email)=(ada.madeup@example.test) already exists."))
+			.when(subscriptionService).register(any(), any());
 
 		expectTheOneAnswer(subscribe());
 	}
@@ -89,15 +84,14 @@ class SubscriberPrivacyTest {
 	// Only a new address gets this far, so a failure here must not show either
 	@Test
 	void subscribeAnswersAlikeWhenALaterStepFails() throws Exception {
-		when(userService.saveUser(any())).thenReturn(new User());
 		doThrow(new InvalidDataAccessResourceUsageException("ERROR: column \"id\" does not exist"))
-			.when(subscriptionService).subscribeUserToDefaultPlan(any());
+			.when(subscriptionService).register(any(), any());
 
 		expectTheOneAnswer(subscribe());
 	}
 
 	@ParameterizedTest
-	@CsvSource({"application/json, '{\"email\":'", "text/plain, x"})
+	@CsvSource({"application/json, '{\"email\":'", "text/plain, x", "application/json, {}"})
 	void subscribeQuotesNoExceptionForAnUnreadableBody(String type, String body) throws Exception {
 		mockMvc.perform(post(SUBSCRIBE).contentType(MediaType.parseMediaType(type)).content(body))
 			.andExpect(status().isBadRequest())

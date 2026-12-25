@@ -14,12 +14,10 @@ import com.dcp.api_service.v1.leetcode.service.StudyPlanService;
 import com.dcp.api_service.v1.subscriptions.controller.SubscriptionController;
 import com.dcp.api_service.v1.subscriptions.service.SubscriptionService;
 import com.dcp.api_service.v1.users.controller.UserController;
-import com.dcp.api_service.v1.users.entities.User;
 import com.dcp.api_service.v1.users.service.UserService;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
-import org.mockito.ArgumentCaptor;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.WebMvcTest;
 import org.springframework.boot.test.mock.mockito.MockBean;
@@ -32,9 +30,6 @@ import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilde
 
 import java.net.URI;
 
-import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertFalse;
-import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
@@ -173,14 +168,9 @@ class ServiceTokenAccessTest {
 					+ "\"unsubscribeToken\":\"chosen\",\"subscriptions\":[],\"studyPlans\":[]}"))
 			.andExpect(status().isAccepted());
 
-		ArgumentCaptor<User> saved = ArgumentCaptor.forClass(User.class);
-		verify(userService).saveUser(saved.capture());
-		assertNull(saved.getValue().getId());
-		assertFalse(saved.getValue().isPremium());
-		assertNull(saved.getValue().getUnsubscribeToken());
-		assertNull(saved.getValue().getSubscriptions());
-		assertEquals("mallory.madeup@example.test", saved.getValue().getEmail());
-		assertEquals("UTC", saved.getValue().getTimezone());
+		// The service is handed these two values and nothing else the body named
+		verify(subscriptionService).register("mallory.madeup@example.test", "UTC");
+		verifyNoInteractions(userService);
 	}
 
 	private MockHttpServletRequestBuilder json(String method, String path, String body) {

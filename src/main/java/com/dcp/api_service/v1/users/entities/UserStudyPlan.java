@@ -9,17 +9,16 @@ import java.sql.Timestamp;
 @Entity
 @Table(name = "user_study_plans")
 @Data
+@IdClass(UserStudyPlanId.class)
 public class UserStudyPlan {
 
-	@Id
-	@GeneratedValue(strategy = GenerationType.IDENTITY)
-	private Long id;
-
 	// Many-to-one relationship with User (owner side)
+	@Id
 	@ManyToOne
 	@JoinColumn(name = "user_id", nullable = false)
 	private User user;
 
+	@Id
 	@Column(name = "study_plan_id", nullable = false)
 	private Long studyPlanId;
 

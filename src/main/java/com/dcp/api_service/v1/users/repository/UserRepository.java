@@ -4,10 +4,13 @@ import com.dcp.api_service.v1.users.entities.User;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.lang.NonNull;
 import org.springframework.stereotype.Repository;
+import org.springframework.transaction.annotation.Transactional;
 
+import java.sql.Timestamp;
 import java.time.LocalDateTime;
 
 @Repository
@@ -15,6 +18,14 @@ public interface UserRepository extends JpaRepository<User, Long> {
 	User findByEmail(String email);
 	Page<User> findByPremiumIs(boolean isPremium, Pageable pageable);
 	User findByUnsubscribeToken(String token);
+
+	@Query("SELECT COUNT(user) > 0 FROM User user WHERE user.id = :id AND user.isAnonymized = true")
+	boolean isStoredAsAnonymized(Long id);
+
+	@Modifying
+	@Transactional
+	@Query("UPDATE User user SET user.unsubscribeToken = :token, user.unsubscribeTokenExpiresAt = :expiresAt WHERE user.id = :id")
+	void updateUnsubscribeToken(Long id, String token, Timestamp expiresAt);
 
 	@NonNull
 	@Query("SELECT user FROM User user WHERE user.isProcessing = false")
