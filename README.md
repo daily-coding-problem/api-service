@@ -1,14 +1,25 @@
-# API Service
-[![License: PolyForm Shield 1.0.0](https://img.shields.io/badge/License-PolyForm%20Shield%201.0.0-blue.svg)](https://polyformproject.org/licenses/shield/1.0.0/)
+<h1>
+  <img src="brand/logo.svg" width="44" height="44" align="absmiddle" alt=""> API Service
+</h1>
 
-![Docker](https://img.shields.io/badge/-Docker-2496ED?style=flat-square&logo=Docker&logoColor=white)
-![Linux](https://img.shields.io/badge/-Linux-FCC624?style=flat-square&logo=linux&logoColor=black)
-![Java](https://img.shields.io/badge/-Java-007396?style=flat-square&logo=java&logoColor=white)
-![Spring](https://img.shields.io/badge/-Spring-6DB33F?style=flat-square&logo=spring&logoColor=white)
-![PostgreSQL](https://img.shields.io/badge/-PostgreSQL-336791?style=flat-square&logo=postgresql&logoColor=white)
-![Supabase](https://img.shields.io/badge/-Supabase-3ECF8E?style=flat-square&logo=supabase&logoColor=white)
+<p>
+  <picture>
+    <source media="(prefers-reduced-motion: reduce)" srcset="brand/banner.png">
+    <img src="brand/banner.gif" width="800" alt="API Service, problems and study plans as JSON: one problem, every problem, a random one, and study plans.">
+  </picture>
+</p>
 
-API Service a modular service that obtains LeetCode problems and study plans from the database.
+<p>
+  <a href="src"><img src="https://img.shields.io/badge/Java%2022-code-DDD7F4?style=flat-square&labelColor=211B42&logo=openjdk&logoColor=DDD7F4" alt="Written in Java 22"></a>
+  <a href="pom.xml"><img src="https://img.shields.io/badge/Spring%20Boot%203-server-DDD7F4?style=flat-square&labelColor=211B42&logo=springboot&logoColor=DDD7F4" alt="Runs on Spring Boot 3"></a>
+  <a href="src/main/resources/schema.sql"><img src="https://img.shields.io/badge/PostgreSQL-data-DDD7F4?style=flat-square&labelColor=211B42&logo=postgresql&logoColor=DDD7F4" alt="Data in PostgreSQL"></a>
+  <a href="pom.xml"><img src="https://img.shields.io/badge/Maven-build-DDD7F4?style=flat-square&labelColor=211B42&logo=apachemaven&logoColor=DDD7F4" alt="Built with Maven"></a>
+  <a href="compose.yaml"><img src="https://img.shields.io/badge/Docker-run-DDD7F4?style=flat-square&labelColor=211B42&logo=docker&logoColor=DDD7F4" alt="Runs in Docker"></a>
+  <a href=".flox/env/manifest.toml"><img src="https://img.shields.io/badge/Flox-dev%20env-DDD7F4?style=flat-square&labelColor=211B42" alt="Developed and checked with Flox"></a>
+  <a href="LICENSE"><img src="https://img.shields.io/badge/PolyForm%20Shield%201.0.0-license-DDD7F4?style=flat-square&labelColor=211B42" alt="PolyForm Shield 1.0.0 license"></a>
+</p>
+
+The API behind Daily Coding Problem: it serves problems and study plans from PostgreSQL.
 
 ## Table of Contents
 

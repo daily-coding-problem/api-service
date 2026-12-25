@@ -1,0 +1,8 @@
+{
+  "private": true,
+  "description": "Draws the README banner",
+  "devDependencies": {
+    "geist": "1.10.0",
+    "puppeteer": "26.3.0"
+  }
+}
