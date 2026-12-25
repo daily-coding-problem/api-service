@@ -44,11 +44,11 @@ public class BatchProcessingService {
 						try {
 							processor.process(user);  // Apply the provided processing logic
 						} catch (Exception e) {
-							logger.error("Error processing user: {}", user.getEmail(), e);
+							logger.error("Error processing user: {}", user.getId(), e);
 						}
 					});
 				} else {
-					logger.warn("Skipping user {} as they are already being processed.", user.getEmail());
+					logger.warn("Skipping user {} as they are already being processed.", user.getId());
 				}
 			}
 
@@ -75,7 +75,7 @@ public class BatchProcessingService {
 				}
 
 				userRepository.save(user);  // Unlock the record after processing
-				logger.info("Finished processing user: {}. Reset processing flag.", user.getEmail());
+				logger.info("Finished processing user: {}. Reset processing flag.", user.getId());
 			});
 		}
 

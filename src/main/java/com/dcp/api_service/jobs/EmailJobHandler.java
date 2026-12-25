@@ -94,7 +94,7 @@ public class EmailJobHandler implements JobHandler {
 
 				// Process the current batch using the batch processing service with multithreading
 				batchProcessingService.processBatch(userPage, user -> {
-					logger.info("Processing daily coding problem for user: {}", user.getEmail());
+					logger.info("Processing daily coding problem for user: {}", user.getId());
 					userProblemService.processUserProblem(user, unconfirmed);  // Send daily coding problem email
 				});
 

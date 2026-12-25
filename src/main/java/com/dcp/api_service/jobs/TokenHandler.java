@@ -68,7 +68,7 @@ public class TokenHandler implements JobHandler {
 				String unsubscribeToken = TokenUtil.generateSecureToken();
 				user.setUnsubscribeToken(unsubscribeToken);
 				user.setUnsubscribeTokenExpiresAt(Timestamp.valueOf(LocalDateTime.now().plusDays(7)));
-				logger.info("Regenerated token for user: {}. New token expires at: {}", user.getEmail(), user.getUnsubscribeTokenExpiresAt());
+				logger.info("Regenerated token for user: {}. New token expires at: {}", user.getId(), user.getUnsubscribeTokenExpiresAt());
 			});
 
 			if (usersWithExpiredTokens.hasContent()) {
