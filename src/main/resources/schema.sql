@@ -128,6 +128,18 @@ VALUES ('Handle Expired Tokens', 'Handle expired unsubscribe tokens', '0 0 0 * *
 INSERT INTO cron_jobs (name, description, schedule, enabled, last_run_at, next_run_at)
 VALUES ('Anonymize User Data Clean Up', 'Clean up anonymized user data after a given retention period', '0 0 0 * * ?', false, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP);
 
+-- Row level security with no policies: only the table owner, which the services connect as, reads or writes.
+-- A hosted database grants its visitor roles the tables themselves, so this is what keeps them out.
+ALTER TABLE leetcode.problems ENABLE ROW LEVEL SECURITY;
+ALTER TABLE leetcode.study_plans ENABLE ROW LEVEL SECURITY;
+ALTER TABLE leetcode.study_plan_problems ENABLE ROW LEVEL SECURITY;
+ALTER TABLE users ENABLE ROW LEVEL SECURITY;
+ALTER TABLE user_subscriptions ENABLE ROW LEVEL SECURITY;
+ALTER TABLE user_study_plans ENABLE ROW LEVEL SECURITY;
+ALTER TABLE user_study_plan_problems ENABLE ROW LEVEL SECURITY;
+ALTER TABLE user_seen_problems ENABLE ROW LEVEL SECURITY;
+ALTER TABLE cron_jobs ENABLE ROW LEVEL SECURITY;
+
 -- Indexes for faster lookups on frequently queried columns
 CREATE INDEX idx_problems_question_id ON leetcode.problems (question_id);
 CREATE INDEX idx_study_plans_slug ON leetcode.study_plans (slug);
