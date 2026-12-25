@@ -67,8 +67,10 @@ public class BatchProcessingService {
 			processedUsers.forEach(user -> {
 				user.setProcessing(false);  // Reset processing flag
 
-				// This copy predates the batch: saving it over an unsubscribe made meanwhile would restore the address
-				if (!user.isAnonymized() && userRepository.isStoredAsAnonymized(user.getId())) {
+				// This copy predates the batch: saving it over an unsubscribe made meanwhile would restore the address,
+				// and saving it after the clean-up deleted the record would put the record back
+				if (!userRepository.existsById(user.getId()) ||
+					(!user.isAnonymized() && userRepository.isStoredAsAnonymized(user.getId()))) {
 					return;
 				}
 
