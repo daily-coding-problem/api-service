@@ -2,6 +2,7 @@ package com.dcp.api_service.v1.subscriptions;
 
 import com.dcp.api_service.service.BatchProcessingService;
 import com.dcp.api_service.service.UserProblemService;
+import com.dcp.api_service.v1.subscriptions.service.SubscriptionService;
 import com.dcp.api_service.v1.users.entities.User;
 import com.dcp.api_service.v1.users.repository.UserRepository;
 import com.dcp.api_service.v1.users.repository.UserStudyPlanRepository;
@@ -26,7 +27,9 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
 
+import static org.awaitility.Awaitility.await;
 import static org.hamcrest.Matchers.containsString;
+import static org.hamcrest.Matchers.hasSize;
 import static org.hamcrest.Matchers.startsWith;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
@@ -34,6 +37,8 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.reset;
+import static org.mockito.Mockito.timeout;
+import static org.mockito.Mockito.verify;
 import static org.springframework.test.web.client.match.MockRestRequestMatchers.jsonPath;
 import static org.springframework.test.web.client.match.MockRestRequestMatchers.method;
 import static org.springframework.test.web.client.match.MockRestRequestMatchers.requestTo;
@@ -64,6 +69,9 @@ class SignUpAndUnsubscribeTest {
 
 	@Autowired
 	private RestTemplate restTemplate;
+
+	@Autowired
+	private SubscriptionService subscriptionService;
 
 	@Autowired
 	private UserRepository userRepository;
@@ -98,7 +106,8 @@ class SignUpAndUnsubscribeTest {
 		jdbc.update("DELETE FROM leetcode.study_plans");
 		String email = newAddress();
 
-		subscribe("{\"email\":\"" + email + "\",\"timezone\":\"UTC\"}");
+		// Not by request: the thread that stores those cannot see this test's uncommitted deletes, and waits on them
+		subscriptionService.register(email, "UTC");
 		userStudyPlanRepository.flush(); // inside this test's transaction nothing has committed yet
 
 		long id = idOf(email);
@@ -120,6 +129,7 @@ class SignUpAndUnsubscribeTest {
 		doThrow(new DataAccessResourceFailureException("the last write fails")).when(userStudyPlanRepository).save(any());
 
 		subscribe(body);
+		verify(userStudyPlanRepository, timeout(5000)).save(any());
 
 		assertEquals(0, jdbc.queryForObject("SELECT COUNT(*) FROM users WHERE email = ?", Integer.class, email));
 
@@ -242,8 +252,10 @@ class SignUpAndUnsubscribeTest {
 		return UUID.randomUUID() + "@example.test";
 	}
 
+	// Waits, because a sign-up is stored after its answer; all of it appears at once, being one transaction
 	private long idOf(String email) {
-		long id = jdbc.queryForObject("SELECT id FROM users WHERE email = ?", Long.class, email);
+		long id = await().pollInSameThread().until(
+			() -> jdbc.queryForList("SELECT id FROM users WHERE email = ?", Long.class, email), hasSize(1)).get(0);
 		createdUsers.add(id);
 		return id;
 	}

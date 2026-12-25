@@ -2,6 +2,7 @@ package com.dcp.api_service.config;
 
 import com.dcp.api_service.config.properties.Properties;
 import com.dcp.api_service.v1.subscriptions.controller.SubscriptionController;
+import com.dcp.api_service.v1.subscriptions.service.SignUpQueue;
 import com.dcp.api_service.v1.subscriptions.service.SubscriptionService;
 import com.dcp.api_service.v1.users.controller.UserController;
 import com.dcp.api_service.v1.users.service.UserService;
@@ -21,18 +22,26 @@ import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
 
 import java.net.URI;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.TimeUnit;
 
+import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.doThrow;
+import static org.mockito.Mockito.timeout;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.request;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-// Intent: no unsigned request can read a subscriber's email address, subscription or unsubscribe token.
+// Intent: no unsigned request can read a subscriber's email address, subscription or unsubscribe token, and neither
+// the answer to a sign-up nor the time it takes tells whether the address is already on the list.
 @WebMvcTest({UserController.class, SubscriptionController.class})
-@Import({WebSecurityConfig.class, Properties.class})
+@Import({WebSecurityConfig.class, Properties.class, SignUpQueue.class})
 // The test profile skips the security rule, and the Bellows test check passes it as a system property
 @TestPropertySource(properties = "spring.profiles.active=")
 class SubscriberPrivacyTest {
@@ -90,6 +99,20 @@ class SubscriberPrivacyTest {
 		expectTheOneAnswer(subscribe());
 	}
 
+	// Storing takes longer for a new address than for a known one, so an answer that waited for it would show which
+	@Test
+	void subscribeAnswersBeforeItStoresTheSignUp() throws Exception {
+		CountDownLatch answered = new CountDownLatch(1);
+		CompletableFuture<Boolean> storedAfterTheAnswer = new CompletableFuture<>();
+		doAnswer(call -> storedAfterTheAnswer.complete(answered.await(2, TimeUnit.SECONDS)))
+			.when(subscriptionService).register(any(), any());
+
+		expectTheOneAnswer(subscribe());
+		answered.countDown();
+
+		assertTrue(storedAfterTheAnswer.get(10, TimeUnit.SECONDS));
+	}
+
 	@ParameterizedTest
 	@CsvSource({"application/json, '{\"email\":'", "text/plain, x", "application/json, {}"})
 	void subscribeQuotesNoExceptionForAnUnreadableBody(String type, String body) throws Exception {
@@ -104,5 +127,6 @@ class SubscriberPrivacyTest {
 
 	private void expectTheOneAnswer(ResultActions result) throws Exception {
 		result.andExpect(status().isAccepted()).andExpect(content().string(ANSWER));
+		verify(subscriptionService, timeout(5000)).register("ada.madeup@example.test", "UTC");
 	}
 }
