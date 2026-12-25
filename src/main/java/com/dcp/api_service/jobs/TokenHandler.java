@@ -55,14 +55,14 @@ public class TokenHandler implements JobHandler {
 	public void handleExpiredTokens() {
 		logger.info("Starting the task to handle expired tokens.");
 
-		int page = 0;
+		long lastId = 0;
 		Page<User> usersWithExpiredTokens;
 
 		do {
 			usersWithExpiredTokens = userRepository.findUsersWithExpiredTokens(
-				LocalDateTime.now(), PageRequest.of(page, BATCH_SIZE));
+				LocalDateTime.now(), lastId, PageRequest.of(0, BATCH_SIZE));
 
-			logger.info("Processing page {} with {} users.", page, usersWithExpiredTokens.getNumberOfElements());
+			logger.info("Processing {} users after id {}.", usersWithExpiredTokens.getNumberOfElements(), lastId);
 
 			batchProcessingService.processBatch(usersWithExpiredTokens, user -> {
 				String unsubscribeToken = TokenUtil.generateSecureToken();
@@ -71,7 +71,9 @@ public class TokenHandler implements JobHandler {
 				logger.info("Regenerated token for user: {}. New token expires at: {}", user.getEmail(), user.getUnsubscribeTokenExpiresAt());
 			});
 
-			page++;
+			if (usersWithExpiredTokens.hasContent()) {
+				lastId = usersWithExpiredTokens.getContent().getLast().getId();
+			}
 
 		} while (usersWithExpiredTokens.hasNext());
 

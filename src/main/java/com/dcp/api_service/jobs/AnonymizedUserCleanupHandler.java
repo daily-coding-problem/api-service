@@ -57,21 +57,23 @@ public class AnonymizedUserCleanupHandler implements JobHandler {
 	public void cleanUpAnonymizedUserData() {
 		logger.info("Starting the cleanup job for anonymized users.");
 
-		int page = 0;
+		long lastId = 0;
 		Page<User> anonymizedUsers;
 
 		do {
 			anonymizedUsers = userRepository.findUsersForCleanup(
-				LocalDateTime.now().minusDays(RETENTION_DAYS), PageRequest.of(page, BATCH_SIZE));
+				LocalDateTime.now().minusDays(RETENTION_DAYS), lastId, PageRequest.of(0, BATCH_SIZE));
 
-			logger.info("Processing page {} with {} users.", page, anonymizedUsers.getNumberOfElements());
+			logger.info("Processing {} users after id {}.", anonymizedUsers.getNumberOfElements(), lastId);
 
 			batchProcessingService.processBatch(anonymizedUsers, user -> {
 				logger.info("Deleting anonymized user: {}", user.getEmail());
 				userService.deactivateAndAnonymizeUser(user);
 			});
 
-			page++;
+			if (anonymizedUsers.hasContent()) {
+				lastId = anonymizedUsers.getContent().getLast().getId();
+			}
 
 		} while (anonymizedUsers.hasNext());
 

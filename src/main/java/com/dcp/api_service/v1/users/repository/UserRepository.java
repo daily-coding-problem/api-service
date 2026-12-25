@@ -33,10 +33,14 @@ public interface UserRepository extends JpaRepository<User, Long> {
 	@Query("SELECT user FROM User user WHERE user.isProcessing = false ORDER BY user.id")
 	Page<User> findAll(@NonNull Pageable pageable);
 
-	@Query("SELECT user FROM User user WHERE user.unsubscribeTokenExpiresAt < :now AND user.isProcessing = false")
-	Page<User> findUsersWithExpiredTokens(LocalDateTime now, Pageable pageable);
+	// The next two read on from the last id handled, not by page number: a handled subscriber stops matching, so
+	// page 1 of those still left would start 100 subscribers too far in. Ask for page 0 each time.
+	@Query("SELECT user FROM User user WHERE user.unsubscribeTokenExpiresAt < :now AND user.isProcessing = false " +
+		"AND user.id > :lastId ORDER BY user.id")
+	Page<User> findUsersWithExpiredTokens(LocalDateTime now, Long lastId, Pageable pageable);
 
 	// Fetch users who are anonymized and whose anonymization timestamp is older than the retention period
-	@Query("SELECT user FROM User user WHERE user.anonymizedAt < :retentionThreshold AND user.isProcessing = false")
-	Page<User> findUsersForCleanup(LocalDateTime retentionThreshold, Pageable pageable);
+	@Query("SELECT user FROM User user WHERE user.anonymizedAt < :retentionThreshold AND user.isProcessing = false " +
+		"AND user.id > :lastId ORDER BY user.id")
+	Page<User> findUsersForCleanup(LocalDateTime retentionThreshold, Long lastId, Pageable pageable);
 }
