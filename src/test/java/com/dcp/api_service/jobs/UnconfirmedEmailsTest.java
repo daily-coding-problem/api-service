@@ -1,15 +1,22 @@
 package com.dcp.api_service.jobs;
 
+import com.dcp.api_service.service.UnconfirmedEmail;
+import com.dcp.api_service.service.UserProblemService;
 import com.dcp.api_service.v1.mail.entities.Email;
 import com.dcp.api_service.v1.mail.service.MailService;
+import com.dcp.api_service.v1.users.entities.User;
+import com.dcp.api_service.v1.users.repository.UserRepository;
+import com.dcp.api_service.v1.users.repository.UserSeenProblemsRepository;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
+import org.mockito.stubbing.Answer;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.mock.mockito.MockBean;
+import org.springframework.boot.test.mock.mockito.SpyBean;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -22,7 +29,14 @@ import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
+import java.util.concurrent.BrokenBarrierException;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.CyclicBarrier;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.TimeoutException;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -31,6 +45,7 @@ import static org.mockito.ArgumentMatchers.anyBoolean;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.atLeast;
 import static org.mockito.Mockito.doAnswer;
+import static org.mockito.Mockito.mockingDetails;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
@@ -56,6 +71,18 @@ class UnconfirmedEmailsTest {
 
 	@Autowired
 	private JdbcTemplate jdbc;
+
+	@Autowired
+	private EmailJobHandler emailJobHandler;
+
+	@Autowired
+	private UserProblemService userProblemService;
+
+	@Autowired
+	private UserRepository userRepository;
+
+	@SpyBean
+	private UserSeenProblemsRepository userSeenProblemsRepository;
 
 	@MockBean
 	private MailService mailService;
@@ -106,6 +133,7 @@ class UnconfirmedEmailsTest {
 			"(SELECT id FROM leetcode.study_plans WHERE slug = ?)", PLAN);
 		jdbc.update("DELETE FROM leetcode.problems WHERE question_id IN (-21, -22)");
 		jdbc.update("DELETE FROM leetcode.study_plans WHERE slug = ?", PLAN);
+		enableDailyJob(false); // as schema.sql leaves it
 	}
 
 	@Test
@@ -154,13 +182,77 @@ class UnconfirmedEmailsTest {
 	@Test
 	void doesNotAskAgainForSomeoneWhoUnsubscribedSince() throws Exception {
 		runDailyJob();
+		User loadedBefore = userRepository.findByEmail(SILENT);
 		String token = jdbc.queryForObject("SELECT unsubscribe_token FROM users WHERE email = ?", String.class, SILENT);
 		mockMvc.perform(post("/api/v1/subscriptions/unsubscribe?token=" + token)).andExpect(status().isOk());
 
 		startNextRound();
+		// A round that read them before they unsubscribed
+		userProblemService.askAgain(loadedBefore, unconfirmed(loadedBefore, Instant.now()));
 
 		assertThat(askedFor).extracting(Email::getTo).containsExactly(SILENT);
 		assertThat(scheduledRounds()).hasSize(1);
+		assertEquals(0, jdbc.queryForObject("SELECT COUNT(*) FROM users WHERE is_anonymized AND unsubscribe_token IS NOT NULL",
+			Integer.class));
+	}
+
+	@Test
+	void doesNotAskAgainForAnEmailAnotherRunHadConfirmed() throws Exception {
+		runDailyJob();
+		confirming = true;
+		runDailyJob();
+
+		startNextRound();
+
+		assertThat(askedForFrom(SILENT)).hasSize(2);
+	}
+
+	// Resend delivers a second copy after 24 hours, and a request can take a while
+	@Test
+	void doesNotAskAgainOnceTheEmailIsAlmostADayOld() {
+		User user = userRepository.findByEmail(SILENT);
+
+		userProblemService.askAgain(user, unconfirmed(user, Instant.now().minus(Duration.ofMinutes(23 * 60 + 30))));
+
+		assertThat(askedFor).isEmpty();
+	}
+
+	@Test
+	void asksForNothingWhileTheDailyJobIsDisabled() {
+		enableDailyJob(true);
+		emailJobHandler.execute();
+
+		enableDailyJob(false);
+		startNextRound();
+		assertThat(askedForFrom(SILENT)).hasSize(1);
+
+		enableDailyJob(true);
+		startNextRound();
+		assertThat(askedForFrom(SILENT)).hasSize(2);
+	}
+
+	// Two rows for one problem make every later look-up of it fail, so that subscriber would get no more emails
+	@Test
+	void recordsAnEmailOnceWhenAHungRequestFinishesDuringARound() {
+		confirming = true;
+		CyclicBarrier bothLooked = new CyclicBarrier(2);
+		// A Spring Data repository is an interface, so callRealMethod has nothing to call; the spy's own answer does
+		Answer<?> stored = mockingDetails(userSeenProblemsRepository).getMockCreationSettings().getDefaultAnswer();
+		doAnswer(call -> {
+			Object found = stored.answer(call);
+			try {
+				bothLooked.await(1, TimeUnit.SECONDS);
+			} catch (TimeoutException | BrokenBarrierException e) {
+				// The other request is made to wait its turn, which is what should happen
+			}
+			return found;
+		}).when(userSeenProblemsRepository).findByUserIdAndProblemId(any(), any());
+
+		CompletableFuture.allOf(CompletableFuture.runAsync(this::askAgainForProblemOne),
+			CompletableFuture.runAsync(this::askAgainForProblemOne)).join();
+
+		assertThat(askedForFrom(SILENT)).hasSize(2);
+		assertEquals(List.of("made-up-one PROBLEM_SENT"), recorded(SILENT));
 	}
 
 	@Test
@@ -176,6 +268,20 @@ class UnconfirmedEmailsTest {
 		assertThat(scheduledRounds()).extracting(at -> Duration.between(before, at).toHours()).containsExactly(1L, 3L, 7L, 15L);
 		assertThat(askedForFrom(SILENT)).hasSize(5);
 		assertThat(recorded(SILENT)).isEmpty();
+	}
+
+	private void askAgainForProblemOne() {
+		User user = userRepository.findByEmail(SILENT);
+		userProblemService.askAgain(user, unconfirmed(user, Instant.now()));
+	}
+
+	private Map<Long, UnconfirmedEmail> unconfirmed(User user, Instant firstAskedAt) {
+		Long problemOne = jdbc.queryForObject("SELECT id FROM leetcode.problems WHERE question_id = -21", Long.class);
+		return new HashMap<>(Map.of(user.getId(), new UnconfirmedEmail(problemOne, "PROBLEM_SENT", firstAskedAt)));
+	}
+
+	private void enableDailyJob(boolean enabled) {
+		jdbc.update("UPDATE cron_jobs SET enabled = ? WHERE name = 'Send Daily Coding Problems'", enabled);
 	}
 
 	private void subscribe(String email) {

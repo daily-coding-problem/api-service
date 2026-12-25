@@ -114,7 +114,7 @@ mvn spring-boot:run
 
 ### Unconfirmed Daily Emails
 
-The daily job records an email as sent only when the mail-service confirms it. An email that got an error or no answer may still have arrived, so the job asks for that same email again 1, 3, 7 and 15 hours after the run began, until it is confirmed. The mail-service [does not deliver a repeat within 24 hours](https://github.com/daily-coding-problem/mail-service#configuration), so a subscriber who already has the email gets no second copy. Someone who has unsubscribed since is left out.
+The daily job records an email as sent only when the mail-service confirms it. An email that got an error or no answer may still have arrived, so the job asks for that same email again 1, 3, 7 and 15 hours after the run began, until it is confirmed. The mail-service [does not deliver a repeat within 24 hours](https://github.com/daily-coding-problem/mail-service#configuration), so a subscriber who already has the email gets no second copy. Someone who has unsubscribed since is left out. While the job is disabled in `cron_jobs`, the rounds of its scheduled runs ask for nothing.
 
 After the last round, or when this service restarts before one, the next daily run asks for the email again.
 

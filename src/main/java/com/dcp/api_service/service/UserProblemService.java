@@ -15,6 +15,8 @@ import com.dcp.api_service.utilities.TokenUtil;
 import org.springframework.stereotype.Service;
 
 import java.sql.Timestamp;
+import java.time.Duration;
+import java.time.Instant;
 import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Map;
@@ -25,6 +27,9 @@ import org.slf4j.LoggerFactory;
 
 @Service
 public class UserProblemService {
+	// Resend delivers a repeat as a second copy once 24 hours have passed; the hour left over is for a slow request
+	private static final Duration REPEATS_ARE_SAFE_FOR = Duration.ofHours(23);
+
 	private final UserSeenProblemsRepository userSeenProblemsRepository;
 	private final StudyPlanProblemRepository studyPlanProblemRepository;
 	private final ProblemRepository problemRepository;
@@ -60,7 +65,7 @@ public class UserProblemService {
 
 		if (!userHasSeenProblem) {
 			logger.info("Sending problem {} to user: {}", nextProblem.getTitle(), user.getEmail());
-			send(user, nextProblem, "PROBLEM_SENT", unconfirmed);
+			send(user, nextProblem, new UnconfirmedEmail(nextProblem.getId(), "PROBLEM_SENT", Instant.now()), unconfirmed);
 			return;
 		}
 
@@ -69,7 +74,7 @@ public class UserProblemService {
 		if (user.isPremium() && "PROBLEM_SENT".equals(userSeenProblem.getStatus()) &&
 			DateUtil.isOneDayLater(userSeenProblem.getProblemSentAt())) {
 			logger.info("Sending solution for problem {} to premium user: {}", nextProblem.getTitle(), user.getEmail());
-			send(user, nextProblem, "SOLUTION_SENT", unconfirmed);
+			send(user, nextProblem, new UnconfirmedEmail(nextProblem.getId(), "SOLUTION_SENT", Instant.now()), unconfirmed);
 			return;
 		}
 
@@ -86,42 +91,67 @@ public class UserProblemService {
 			return;
 		}
 
-		// Read now, because this copy of the user is as old as its batch, and they may have unsubscribed since
-		if (userRepository.isStoredAsAnonymized(user.getId())) {
+		// Checked for each email, because a round can start late and take hours
+		if (email.firstAskedAt().plus(REPEATS_ARE_SAFE_FOR).isBefore(Instant.now())) {
+			logger.warn("Not asking again for user: {}. A repeat may no longer be safe.", user.getEmail());
+			return;
+		}
+
+		// Another run, started by hand, may have had it confirmed since
+		if (isRecorded(user, email)) {
 			unconfirmed.remove(user.getId());
 			return;
 		}
 
 		Problem problem = problemRepository.findById(email.problemId()).orElseThrow();
 		logger.info("Asking again for the {} email of problem {} to user: {}", email.status(), problem.getTitle(), user.getEmail());
-		send(user, problem, email.status(), unconfirmed);
+		send(user, problem, email, unconfirmed);
 	}
 
-	private void send(User user, Problem problem, String status, Map<Long, UnconfirmedEmail> unconfirmed) {
-		// Before the request, so that one which never returns counts as unconfirmed too
-		unconfirmed.put(user.getId(), new UnconfirmedEmail(problem.getId(), status));
-		renewUnsubscribeToken(user);
+	private boolean isRecorded(User user, UnconfirmedEmail email) {
+		return userSeenProblemsRepository.findByUserIdAndProblemId(user.getId(), email.problemId())
+			.map(UserSeenProblems::getStatus)
+			.filter(status -> status.equals(email.status()) || "SOLUTION_SENT".equals(status))
+			.isPresent();
+	}
 
-		if ("SOLUTION_SENT".equals(status)) {
+	private void send(User user, Problem problem, UnconfirmedEmail email, Map<Long, UnconfirmedEmail> unconfirmed) {
+		if (!renewUnsubscribeToken(user)) {
+			logger.info("User {} has unsubscribed. Sending nothing.", user.getId());
+			unconfirmed.remove(user.getId());
+			return;
+		}
+
+		// Before the request, so that one which never returns counts as unconfirmed too
+		unconfirmed.put(user.getId(), email);
+
+		if ("SOLUTION_SENT".equals(email.status())) {
 			emailService.sendSolution(user, problem);
 		} else {
 			emailService.sendProblem(user, problem);
 		}
 
-		markProblemAsSeen(user, problem, status);
+		markProblemAsSeen(user, problem, email.status());
 		unconfirmed.remove(user.getId());
 	}
 
-	// Stored before the email leaves, so the link in it works for a week from now
-	private void renewUnsubscribeToken(User user) {
+	// Stored before the email leaves, so the link in it works for a week from now. False when they have unsubscribed
+	private boolean renewUnsubscribeToken(User user) {
 		Timestamp now = Timestamp.valueOf(LocalDateTime.now());
+		Timestamp expiresAt = Timestamp.valueOf(LocalDateTime.now().plusDays(7));
+		String token = user.getUnsubscribeToken();
 
-		if (user.getUnsubscribeToken() == null || user.getUnsubscribeTokenExpiresAt().before(now)) {
-			user.setUnsubscribeToken(TokenUtil.generateSecureToken());
+		if (token == null || user.getUnsubscribeTokenExpiresAt().before(now)) {
+			token = TokenUtil.generateSecureToken();
 		}
 
-		user.setUnsubscribeTokenExpiresAt(Timestamp.valueOf(LocalDateTime.now().plusDays(7)));
-		userRepository.updateUnsubscribeToken(user.getId(), user.getUnsubscribeToken(), user.getUnsubscribeTokenExpiresAt());
+		if (userRepository.updateUnsubscribeToken(user.getId(), token, expiresAt) == 0) {
+			return false;
+		}
+
+		user.setUnsubscribeToken(token);
+		user.setUnsubscribeTokenExpiresAt(expiresAt);
+		return true;
 	}
 
 	private Problem getNextUnseenOrPendingProblem(User user) {
@@ -176,7 +206,9 @@ public class UserProblemService {
 		logger.info("Study plan {} marked as finished.", userStudyPlan.getStudyPlanId());
 	}
 
-	private void markProblemAsSeen(User user, Problem problem, String status) {
+	// One at a time: a request that hung can finish while a round records the same email. Both would find no row and
+	// add one, and with two rows for a problem every later look-up fails, so the subscriber gets no more emails
+	private synchronized void markProblemAsSeen(User user, Problem problem, String status) {
 		Optional<UserSeenProblems> seenProblemOpt = userSeenProblemsRepository.findByUserIdAndProblemId(user.getId(), problem.getId());
 
 		UserSeenProblems seenProblem = seenProblemOpt.orElseGet(() -> {

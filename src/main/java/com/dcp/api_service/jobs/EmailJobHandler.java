@@ -19,6 +19,7 @@ import java.time.temporal.ChronoUnit;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.function.BooleanSupplier;
 
 
 @Component
@@ -55,7 +56,7 @@ public class EmailJobHandler implements JobHandler {
 			logger.info("Cron job '{}' is enabled. Executing.", cronJob.getName());
 
 			// Execute the actual job logic (email sending)
-			processDailyEmailJob();
+			processDailyEmailJob(this::isEnabled);
 
 			// Update cron job run timestamps
 			cronJobService.updateLastRunAt(cronJob);
@@ -66,7 +67,16 @@ public class EmailJobHandler implements JobHandler {
 		}
 	}
 
+	// Started by hand, which works while the job is disabled, so its rounds do too
 	public void processDailyEmailJob() {
+		processDailyEmailJob(() -> true);
+	}
+
+	private boolean isEnabled() {
+		return Boolean.TRUE.equals(cronJobService.getCronJobByName("Send Daily Coding Problems").getEnabled());
+	}
+
+	private void processDailyEmailJob(BooleanSupplier mayAskAgain) {
 		Instant startedAt = Instant.now();
 		Map<Long, UnconfirmedEmail> unconfirmed = new ConcurrentHashMap<>();
 		int page = 0;
@@ -96,10 +106,10 @@ public class EmailJobHandler implements JobHandler {
 		}
 
 		logger.info("Finished processing daily emails.");
-		askAgainLater(startedAt, unconfirmed, 0);
+		askAgainLater(startedAt, unconfirmed, mayAskAgain, 0);
 	}
 
-	private void askAgainLater(Instant startedAt, Map<Long, UnconfirmedEmail> unconfirmed, int round) {
+	private void askAgainLater(Instant startedAt, Map<Long, UnconfirmedEmail> unconfirmed, BooleanSupplier mayAskAgain, int round) {
 		if (unconfirmed.isEmpty()) {
 			return;
 		}
@@ -113,15 +123,20 @@ public class EmailJobHandler implements JobHandler {
 		logger.warn("{} daily emails are unconfirmed. Asking for them again at {}.", unconfirmed.size(), at);
 
 		taskScheduler.schedule(() -> {
-			askAgain(unconfirmed);
-			askAgainLater(startedAt, unconfirmed, round + 1);
+			askAgain(unconfirmed, mayAskAgain);
+			askAgainLater(startedAt, unconfirmed, mayAskAgain, round + 1);
 		}, at);
 	}
 
-	private void askAgain(Map<Long, UnconfirmedEmail> unconfirmed) {
+	private void askAgain(Map<Long, UnconfirmedEmail> unconfirmed, BooleanSupplier mayAskAgain) {
 		List<Long> userIds = List.copyOf(unconfirmed.keySet());
 
 		try {
+			if (!mayAskAgain.getAsBoolean()) {
+				logger.info("The daily job is disabled. Skipping a round for {} unconfirmed emails.", userIds.size());
+				return;
+			}
+
 			for (int from = 0; from < userIds.size(); from += BATCH_SIZE) {
 				var users = userService.getUsersById(userIds.subList(from, Math.min(from + BATCH_SIZE, userIds.size())));
 				batchProcessingService.processBatch(new PageImpl<>(users), user -> userProblemService.askAgain(user, unconfirmed));
