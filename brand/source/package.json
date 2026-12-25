@@ -4,5 +4,8 @@
   "devDependencies": {
     "geist": "1.10.0",
     "puppeteer": "26.3.0"
+  },
+  "allowScripts": {
+    "puppeteer": true
   }
 }
