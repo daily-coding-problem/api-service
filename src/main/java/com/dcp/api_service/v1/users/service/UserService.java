@@ -37,6 +37,16 @@ public class UserService {
 		return userRepository.save(user);
 	}
 
+	// Null when the address is already stored
+	@Transactional
+	public User addSubscriber(String email, String timezone, Timestamp createdAt, String token, Timestamp tokenExpiresAt) {
+		if (userRepository.insertSubscriberIfAbsent(email, timezone, createdAt, token, tokenExpiresAt) == 0) {
+			return null;
+		}
+
+		return userRepository.findByEmail(email);
+	}
+
 	public Page<User> getAllPremiumUsers(int page, int size) {
 		PageRequest pageRequest = PageRequest.of(page, size);
 		return userRepository.findByPremiumIs(true, pageRequest);

@@ -22,6 +22,16 @@ public interface UserRepository extends JpaRepository<User, Long> {
 	@Query("SELECT COUNT(user) > 0 FROM User user WHERE user.id = :id AND user.isAnonymized = true")
 	boolean isStoredAsAnonymized(Long id);
 
+	// Skips a stored address instead of failing on it: PostgreSQL writes the address of a refused insert to its own
+	// log, where it outlives an unsubscribe. A look-up first would still fail when two sign-ups arrive at once
+	@Modifying
+	@Transactional
+	@Query("INSERT INTO User (email, timezone, createdAt, isSubscribed, isPremium, isAnonymized, isProcessing, " +
+		"unsubscribeToken, unsubscribeTokenExpiresAt) " +
+		"VALUES (:email, :timezone, :createdAt, true, false, false, false, :token, :tokenExpiresAt) " +
+		"ON CONFLICT (email) DO NOTHING")
+	int insertSubscriberIfAbsent(String email, String timezone, Timestamp createdAt, String token, Timestamp tokenExpiresAt);
+
 	// Updates nothing for someone who has unsubscribed, whatever the caller's copy of them says
 	@Modifying
 	@Transactional

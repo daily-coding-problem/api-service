@@ -16,4 +16,5 @@ pg_ctl -D "$dir/data" -w -l "$dir/log" \
 createdb "$PGDATABASE"
 [ -z "$sql" ] || psql -q -v ON_ERROR_STOP=1 -f "$sql"
 export DB_HOST=$PGHOST DB_PORT=$PGPORT DB_NAME=$PGDATABASE DB_USERNAME=$PGUSER DB_PASSWORD=$PGPASSWORD
+export DB_LOG=$dir/log # the server's own log
 "$@"

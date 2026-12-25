@@ -10,8 +10,8 @@ import java.util.concurrent.RejectedExecutionException;
 import java.util.concurrent.ThreadPoolExecutor;
 import java.util.concurrent.TimeUnit;
 
-// Storing a new address takes about twice as long as refusing a known one, so a caller that waited for it could
-// tell the two apart by the clock
+// Storing a new address takes longer than skipping a known one, so a caller that waited for it could tell the two
+// apart by the clock
 @Component
 public class SignUpQueue {
 	// Bounded, because sign-ups can arrive faster than one thread stores them
