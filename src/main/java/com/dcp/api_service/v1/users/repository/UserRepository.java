@@ -22,10 +22,12 @@ public interface UserRepository extends JpaRepository<User, Long> {
 	@Query("SELECT COUNT(user) > 0 FROM User user WHERE user.id = :id AND user.isAnonymized = true")
 	boolean isStoredAsAnonymized(Long id);
 
+	// Updates nothing for someone who has unsubscribed, whatever the caller's copy of them says
 	@Modifying
 	@Transactional
-	@Query("UPDATE User user SET user.unsubscribeToken = :token, user.unsubscribeTokenExpiresAt = :expiresAt WHERE user.id = :id")
-	void updateUnsubscribeToken(Long id, String token, Timestamp expiresAt);
+	@Query("UPDATE User user SET user.unsubscribeToken = :token, user.unsubscribeTokenExpiresAt = :expiresAt " +
+		"WHERE user.id = :id AND user.isAnonymized = false")
+	int updateUnsubscribeToken(Long id, String token, Timestamp expiresAt);
 
 	// Ordered, because the daily mailing updates each page's rows before it reads the next: PostgreSQL returns
 	// updated rows in a new place, so without an order later pages repeat some subscribers and miss others

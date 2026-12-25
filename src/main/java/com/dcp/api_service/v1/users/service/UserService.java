@@ -12,6 +12,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.sql.Timestamp;
 import java.time.LocalDateTime;
+import java.util.List;
 import java.util.UUID;
 
 @Service
@@ -44,6 +45,10 @@ public class UserService {
 	public Page<User> getAllUsers(int page, int size) {
 		PageRequest pageRequest = PageRequest.of(page, size);
 		return userRepository.findAll(pageRequest);
+	}
+
+	public List<User> getUsersById(List<Long> ids) {
+		return userRepository.findAllById(ids);
 	}
 
 	public User deleteUser(User user) {
