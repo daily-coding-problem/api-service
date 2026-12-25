@@ -14,7 +14,7 @@ import java.util.concurrent.TimeUnit;
 // tell the two apart by the clock
 @Component
 public class SignUpQueue {
-	// Bounded, so a flood of sign-ups cannot use up the memory
+	// Bounded, because sign-ups can arrive faster than one thread stores them
 	static final int CAPACITY = 1000;
 
 	// Docker kills a container 10 seconds after asking it to stop
