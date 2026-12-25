@@ -112,6 +112,10 @@ Or without Docker:
 mvn spring-boot:run
 ```
 
+### Send Rate
+
+The service asks the mail-service to send at most 5 emails a second, one every 200 ms. Each send is one request to [Resend](https://resend.com/docs/api-reference/introduction), whose default limit is 10 requests a second; the other half is room for sends that bunch up on the way and for the mail-service trying a failed one again. A mailing to 500 subscribers therefore takes at least 100 seconds. The pace is kept by each running instance on its own.
+
 ### Unconfirmed Daily Emails
 
 The daily job records an email as sent only when the mail-service confirms it. An email that got an error or no answer may still have arrived, so the job asks for that same email again 1, 3, 7 and 15 hours after the run began, until it is confirmed. The mail-service [does not deliver a repeat within 24 hours](https://github.com/daily-coding-problem/mail-service#configuration), so a subscriber who already has the email gets no second copy. Someone who has unsubscribed since is left out. While the job is disabled in `cron_jobs`, the rounds of its scheduled runs ask for nothing.
