@@ -5,9 +5,13 @@ import com.dcp.api_service.v1.users.entities.User;
 import com.dcp.api_service.v1.users.exceptions.UserNotFoundException;
 import com.dcp.api_service.v1.users.service.UserService;
 import com.dcp.api_service.utilities.TokenUtil;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.validation.annotation.Validated;
+import org.springframework.web.HttpMediaTypeNotSupportedException;
 import org.springframework.web.bind.annotation.*;
 
 import java.sql.Timestamp;
@@ -16,6 +20,8 @@ import java.time.LocalDateTime;
 @RestController
 @RequestMapping("/api/v1/subscriptions")
 public class SubscriptionController {
+	private static final Logger logger = LoggerFactory.getLogger(SubscriptionController.class);
+
 	private final UserService userService;
 	private final SubscriptionService subscriptionService;
 
@@ -25,7 +31,25 @@ public class SubscriptionController {
 	}
 
 	@PostMapping("/subscribe")
-	public ResponseEntity<?> subscribeUser(@RequestBody @Validated User user) {
+	public ResponseEntity<String> subscribeUser(@RequestBody @Validated User user) {
+		// Every outcome answers alike: any difference tells a stranger whether an address is on the list
+		try {
+			register(user);
+		} catch (RuntimeException e) {
+			// The type only, because a database message can quote the address
+			logger.warn("Subscribe did not complete: {}", e.getClass().getName());
+		}
+
+		return ResponseEntity.status(HttpStatus.ACCEPTED).body("Subscription request received.");
+	}
+
+	// Here rather than in the global advices, which put the exception text in the answer
+	@ExceptionHandler({HttpMessageNotReadableException.class, HttpMediaTypeNotSupportedException.class})
+	public ResponseEntity<String> handleUnreadableRequest() {
+		return ResponseEntity.badRequest().body("Invalid subscription request.");
+	}
+
+	private void register(User user) {
 		user.setCreatedAt(Timestamp.valueOf(LocalDateTime.now()));
 		User savedUser = userService.saveUser(user);
 
@@ -41,8 +65,6 @@ public class SubscriptionController {
 
 		// Subscribe user to default plan
 		subscriptionService.subscribeUserToDefaultPlan(savedUser);
-
-		return ResponseEntity.status(HttpStatus.CREATED).body(savedUser);
 	}
 
 	@PostMapping("/unsubscribe")

@@ -42,6 +42,11 @@ public class WebSecurityConfig {
 
 			// Disable CSRF
 			http.csrf(AbstractHttpConfigurer::disable);
+
+			// Callers are not authenticated, so no subscriber record can be served to any of them
+			http.authorizeHttpRequests(auth -> auth
+				.requestMatchers("/api/v1/users/**").denyAll()
+				.anyRequest().permitAll());
 		}
 
 		return http.build();
