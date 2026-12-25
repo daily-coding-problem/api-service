@@ -1,8 +1,7 @@
 package com.dcp.api_service.v1.subscriptions.controller;
 
+import com.dcp.api_service.v1.subscriptions.service.SignUpQueue;
 import com.dcp.api_service.v1.subscriptions.service.SubscriptionService;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
@@ -13,8 +12,6 @@ import org.springframework.web.bind.annotation.*;
 @RestController
 @RequestMapping("/api/v1/subscriptions")
 public class SubscriptionController {
-	private static final Logger logger = LoggerFactory.getLogger(SubscriptionController.class);
-
 	// A mail scanner opens every link it sees, so a visit only shows this page and the button does the work.
 	// The form has no action, which posts back to the address opened, token included, without echoing it
 	private static final String CONFIRM_PAGE = """
@@ -41,8 +38,11 @@ public class SubscriptionController {
 
 	private final SubscriptionService subscriptionService;
 
-	public SubscriptionController(SubscriptionService subscriptionService) {
+	private final SignUpQueue signUpQueue;
+
+	public SubscriptionController(SubscriptionService subscriptionService, SignUpQueue signUpQueue) {
 		this.subscriptionService = subscriptionService;
+		this.signUpQueue = signUpQueue;
 	}
 
 	@PostMapping("/subscribe")
@@ -51,13 +51,8 @@ public class SubscriptionController {
 			return handleUnreadableRequest();
 		}
 
-		// Every outcome answers alike: any difference tells a stranger whether an address is on the list
-		try {
-			subscriptionService.register(request.email(), request.timezone());
-		} catch (RuntimeException e) {
-			// The type only, because a database message can quote the address
-			logger.warn("Subscribe did not complete: {}", e.getClass().getName());
-		}
+		// Every outcome answers alike, and as fast: any difference tells a stranger whether an address is on the list
+		signUpQueue.add(request.email(), request.timezone());
 
 		return ResponseEntity.status(HttpStatus.ACCEPTED).body("Subscription request received.");
 	}

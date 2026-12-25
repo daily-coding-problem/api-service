@@ -12,6 +12,7 @@ import com.dcp.api_service.v1.leetcode.entities.StudyPlan;
 import com.dcp.api_service.v1.leetcode.service.ProblemService;
 import com.dcp.api_service.v1.leetcode.service.StudyPlanService;
 import com.dcp.api_service.v1.subscriptions.controller.SubscriptionController;
+import com.dcp.api_service.v1.subscriptions.service.SignUpQueue;
 import com.dcp.api_service.v1.subscriptions.service.SubscriptionService;
 import com.dcp.api_service.v1.users.controller.UserController;
 import com.dcp.api_service.v1.users.service.UserService;
@@ -31,6 +32,7 @@ import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilde
 import java.net.URI;
 
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.timeout;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
@@ -42,7 +44,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 // reads of problems and study plans, subscribe and unsubscribe stay open to visitors.
 @WebMvcTest({CronJobController.class, ProblemController.class, StudyPlanController.class,
 	SubscriptionController.class, UserController.class})
-@Import({WebSecurityConfig.class, Properties.class})
+@Import({WebSecurityConfig.class, Properties.class, SignUpQueue.class})
 // The test profile skips the security rules, and the test command passes it as a system property
 @TestPropertySource(properties = {"spring.profiles.active=", "DCP_SERVICE_TOKEN=made-up-secret"})
 class ServiceTokenAccessTest {
@@ -169,7 +171,7 @@ class ServiceTokenAccessTest {
 			.andExpect(status().isAccepted());
 
 		// The service is handed these two values and nothing else the body named
-		verify(subscriptionService).register("mallory.madeup@example.test", "UTC");
+		verify(subscriptionService, timeout(5000)).register("mallory.madeup@example.test", "UTC");
 		verifyNoInteractions(userService);
 	}
 
