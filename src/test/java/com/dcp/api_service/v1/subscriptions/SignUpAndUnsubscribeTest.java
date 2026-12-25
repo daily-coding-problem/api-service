@@ -24,6 +24,7 @@ import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.client.RestTemplate;
 
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
 import java.util.UUID;
 
@@ -116,7 +117,7 @@ class SignUpAndUnsubscribeTest {
 		assertEquals(1, rows("user_study_plans", id));
 
 		// The daily job reaching a plan with no problems yet must not close it
-		userProblemService.processUserProblem(userRepository.findByEmail(email));
+		userProblemService.processUserProblem(userRepository.findByEmail(email), new HashMap<>());
 		userStudyPlanRepository.flush();
 		assertNull(jdbc.queryForObject("SELECT finished_at FROM user_study_plans WHERE user_id = ?",
 			java.sql.Timestamp.class, id));
@@ -217,7 +218,7 @@ class SignUpAndUnsubscribeTest {
 			.andRespond(withSuccess());
 
 		// Loaded outside any request, as the scheduled job does
-		userProblemService.processUserProblem(userRepository.findByEmail(email));
+		userProblemService.processUserProblem(userRepository.findByEmail(email), new HashMap<>());
 
 		mail.verify();
 		assertTrue(jdbc.queryForObject("SELECT unsubscribe_token_expires_at > LOCALTIMESTAMP + INTERVAL '6 days' " +

@@ -2,6 +2,7 @@ package com.dcp.api_service.service;
 
 import com.dcp.api_service.v1.leetcode.entities.Problem;
 import com.dcp.api_service.v1.leetcode.entities.StudyPlanProblem;
+import com.dcp.api_service.v1.leetcode.repository.ProblemRepository;
 import com.dcp.api_service.v1.leetcode.repository.StudyPlanProblemRepository;
 import com.dcp.api_service.v1.users.entities.User;
 import com.dcp.api_service.v1.users.entities.UserSeenProblems;
@@ -16,6 +17,7 @@ import org.springframework.stereotype.Service;
 import java.sql.Timestamp;
 import java.time.LocalDateTime;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 
 import org.slf4j.Logger;
@@ -25,6 +27,7 @@ import org.slf4j.LoggerFactory;
 public class UserProblemService {
 	private final UserSeenProblemsRepository userSeenProblemsRepository;
 	private final StudyPlanProblemRepository studyPlanProblemRepository;
+	private final ProblemRepository problemRepository;
 	private final UserStudyPlanRepository userStudyPlanRepository;
 
 	private final EmailService emailService;
@@ -33,16 +36,18 @@ public class UserProblemService {
 	private static final Logger logger = LoggerFactory.getLogger(UserProblemService.class);
 
 	public UserProblemService(UserSeenProblemsRepository userSeenProblemsRepository, StudyPlanProblemRepository studyPlanProblemRepository,
-	                      UserStudyPlanRepository userStudyPlanRepository, EmailService emailService,
+	                      ProblemRepository problemRepository, UserStudyPlanRepository userStudyPlanRepository, EmailService emailService,
 	                      UserRepository userRepository) {
 		this.userSeenProblemsRepository = userSeenProblemsRepository;
 		this.studyPlanProblemRepository = studyPlanProblemRepository;
+		this.problemRepository = problemRepository;
 		this.userStudyPlanRepository = userStudyPlanRepository;
 		this.emailService = emailService;
 		this.userRepository = userRepository;
 	}
 
-	public void processUserProblem(User user) {
+	// Leaves the email in unconfirmed, by user id, unless the mail-service confirmed it and that was recorded
+	public void processUserProblem(User user, Map<Long, UnconfirmedEmail> unconfirmed) {
 		Problem nextProblem = getNextUnseenOrPendingProblem(user);
 
 		if (nextProblem == null) {
@@ -55,9 +60,7 @@ public class UserProblemService {
 
 		if (!userHasSeenProblem) {
 			logger.info("Sending problem {} to user: {}", nextProblem.getTitle(), user.getEmail());
-			renewUnsubscribeToken(user);
-			emailService.sendProblem(user, nextProblem);
-			markProblemAsSeen(user, nextProblem, "PROBLEM_SENT");
+			send(user, nextProblem, "PROBLEM_SENT", unconfirmed);
 			return;
 		}
 
@@ -66,13 +69,47 @@ public class UserProblemService {
 		if (user.isPremium() && "PROBLEM_SENT".equals(userSeenProblem.getStatus()) &&
 			DateUtil.isOneDayLater(userSeenProblem.getProblemSentAt())) {
 			logger.info("Sending solution for problem {} to premium user: {}", nextProblem.getTitle(), user.getEmail());
-			renewUnsubscribeToken(user);
-			emailService.sendSolution(user, nextProblem);
-			markProblemAsSeen(user, nextProblem, "SOLUTION_SENT");
+			send(user, nextProblem, "SOLUTION_SENT", unconfirmed);
 			return;
 		}
 
 		logger.info("No further actions required for user: {}", user.getEmail());
+	}
+
+	// Asks for the email chosen the first time. Choosing anew could pick another one, such as a solution that has come
+	// due since, and the first would wait for the next daily run, when Resend may deliver it a second time
+	public void askAgain(User user, Map<Long, UnconfirmedEmail> unconfirmed) {
+		UnconfirmedEmail email = unconfirmed.get(user.getId());
+
+		// A first request that hung can finish after the round has read who is left
+		if (email == null) {
+			return;
+		}
+
+		// Read now, because this copy of the user is as old as its batch, and they may have unsubscribed since
+		if (userRepository.isStoredAsAnonymized(user.getId())) {
+			unconfirmed.remove(user.getId());
+			return;
+		}
+
+		Problem problem = problemRepository.findById(email.problemId()).orElseThrow();
+		logger.info("Asking again for the {} email of problem {} to user: {}", email.status(), problem.getTitle(), user.getEmail());
+		send(user, problem, email.status(), unconfirmed);
+	}
+
+	private void send(User user, Problem problem, String status, Map<Long, UnconfirmedEmail> unconfirmed) {
+		// Before the request, so that one which never returns counts as unconfirmed too
+		unconfirmed.put(user.getId(), new UnconfirmedEmail(problem.getId(), status));
+		renewUnsubscribeToken(user);
+
+		if ("SOLUTION_SENT".equals(status)) {
+			emailService.sendSolution(user, problem);
+		} else {
+			emailService.sendProblem(user, problem);
+		}
+
+		markProblemAsSeen(user, problem, status);
+		unconfirmed.remove(user.getId());
 	}
 
 	// Stored before the email leaves, so the link in it works for a week from now
