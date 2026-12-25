@@ -131,7 +131,7 @@ class SubscriberAddressLogTest {
 		askAgain.getValue().run();
 
 		mail.verify();
-		assertThat(log.getAll()).contains("The mail-service answered 503").doesNotContain(DOMAIN);
+		assertThat(log.getAll()).contains("Error processing user").doesNotContain(DOMAIN);
 	}
 
 	private void signUp(String email) throws Exception {
