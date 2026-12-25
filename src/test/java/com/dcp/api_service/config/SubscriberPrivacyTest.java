@@ -35,7 +35,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 // Intent: no unsigned request can read a subscriber's email address, subscription or unsubscribe token.
 @WebMvcTest({UserController.class, SubscriptionController.class})
 @Import({WebSecurityConfig.class, Properties.class})
-// The test profile skips the security rule, and CI passes it as a system property
+// The test profile skips the security rule, and the Bellows test check passes it as a system property
 @TestPropertySource(properties = "spring.profiles.active=")
 class SubscriberPrivacyTest {
 

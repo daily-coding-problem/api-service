@@ -1,0 +1,15 @@
+# Local checks run by Bellows (https://github.com/cinderwood-labs/bellows). There are no hosted workflows.
+version: 1
+
+secrets:
+  mode: none
+
+profiles:
+  local:
+    executor: flox
+    checks:
+      build:
+        argv: [mvn, -B, -DskipTests, clean, package]
+      test:
+        argv: [bash, scripts/with-postgres.sh, -f, src/main/resources/schema.sql, mvn, -B, test, -Dspring.profiles.active=test]
+        needs: [build]
