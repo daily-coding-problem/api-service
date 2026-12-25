@@ -26,7 +26,6 @@ API Service a modular service that obtains LeetCode problems and study plans fro
 - **Docker Support**: Can be run in a Docker container.
 - **Logging**: Logs information to the console.
 - **Testing**: Includes unit tests for the service.
-- **GitHub Actions**: Includes a workflow to test the service.
 - **GDPR Compliance**: Ensures data protection and privacy for all individuals.
 - **Security**: Protects against security threats and vulnerabilities.
 
@@ -92,13 +91,19 @@ mvn spring-boot:run
 
 ## Running Tests
 
-Run the checks from inside this repository's Flox environment (`flox activate`), with [Bellows](https://github.com/cinderwood-labs/bellows):
+Run the checks with a local check runner, from inside this repository's [Flox](https://flox.dev) environment (`flox activate`):
 
 ```sh
 bellows verify --repository daily-coding-problem/api-service --base origin/main --profile local
 ```
 
 This runs the Maven build, then the tests with the `test` profile against a throwaway PostgreSQL 17 that is started on `127.0.0.1` and deleted afterwards.
+
+To run only the tests, without the check runner, run this from the same environment:
+
+```sh
+flox activate -- bash scripts/with-postgres.sh -f src/main/resources/schema.sql mvn test -Dspring.profiles.active=test
+```
 
 The hosted check this replaces ran by itself on GitHub's Ubuntu runners for every push and pull request to `main`, reported its result on the pull request, and read the `DB_USERNAME` and `DB_PASSWORD` repository secrets. This check does none of that: it runs only when you run it, on your computer, and reports nothing to GitHub.
 
