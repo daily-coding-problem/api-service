@@ -27,8 +27,10 @@ public interface UserRepository extends JpaRepository<User, Long> {
 	@Query("UPDATE User user SET user.unsubscribeToken = :token, user.unsubscribeTokenExpiresAt = :expiresAt WHERE user.id = :id")
 	void updateUnsubscribeToken(Long id, String token, Timestamp expiresAt);
 
+	// Ordered, because the daily mailing updates each page's rows before it reads the next: PostgreSQL returns
+	// updated rows in a new place, so without an order later pages repeat some subscribers and miss others
 	@NonNull
-	@Query("SELECT user FROM User user WHERE user.isProcessing = false")
+	@Query("SELECT user FROM User user WHERE user.isProcessing = false ORDER BY user.id")
 	Page<User> findAll(@NonNull Pageable pageable);
 
 	@Query("SELECT user FROM User user WHERE user.unsubscribeTokenExpiresAt < :now AND user.isProcessing = false")
