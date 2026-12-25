@@ -18,6 +18,10 @@ public class Properties {
 	private final WebSecurity webSecurity;
 	private final Services services = new Services();
 
+	// Shared by this service and the mail-service; blank means no caller can prove itself
+	@Setter
+	private String serviceToken;
+
 	public Properties() {
 		this.webSecurity = new WebSecurity();
 	}

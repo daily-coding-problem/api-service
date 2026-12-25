@@ -75,6 +75,18 @@ docker network create dcp
 
 Create a `.env` file in the project root with the content found in the [`.env.example`](/.env.example) file.
 
+**Service Token**
+
+Set `DCP_SERVICE_TOKEN` to a long random secret, such as the output of `openssl rand -hex 32`, and give the mail-service the same value. Never commit it. Without Docker, export it in your shell, because `mvn spring-boot:run` does not read `.env`.
+
+Visitors can read problems and study plans, subscribe and unsubscribe. `/api/v1/users` is refused to everyone. Every other request, including running a job or adding or changing a problem or study plan, needs this header:
+
+```
+Authorization: Bearer <DCP_SERVICE_TOKEN>
+```
+
+When the variable is unset or empty, those requests are refused for everyone. This service sends the same header on its calls to the mail-service.
+
 ## Usage
 
 Start the service with Docker:
