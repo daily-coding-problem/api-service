@@ -11,4 +11,6 @@ This needs Node.js and `ffmpeg` besides the Flox environment. It builds the API,
 
 The problem texts in `seed.sql` are written for this banner. The random state shows whichever problem the API picked, so a rebuild can differ.
 
-`brand/logo.svg` is drawn by hand. The banner colors are paper `F7F5FF`, ink `211B42`, muted `615A7E`, rule `DDD7F4` and violet `5145DD`. README badges use label `211B42` with value and logo `DDD7F4`.
+`brand/logo.svg` is drawn by hand. The banner colors are paper `FFCDB8`, ink `17121F` and violet `5145DD`. README badges use label `17121F` with value and logo `FFCDB8`.
+
+The Libre Franklin font is under the SIL Open Font License, in `LibreFranklin-OFL.txt`.

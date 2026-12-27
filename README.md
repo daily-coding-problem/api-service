@@ -10,13 +10,13 @@
 </p>
 
 <p>
-  <a href="src"><img src="https://img.shields.io/badge/Java%2022-code-DDD7F4?style=flat-square&labelColor=211B42&logo=openjdk&logoColor=DDD7F4" alt="Written in Java 22"></a>
-  <a href="pom.xml"><img src="https://img.shields.io/badge/Spring%20Boot%203-server-DDD7F4?style=flat-square&labelColor=211B42&logo=springboot&logoColor=DDD7F4" alt="Runs on Spring Boot 3"></a>
-  <a href="src/main/resources/schema.sql"><img src="https://img.shields.io/badge/PostgreSQL-data-DDD7F4?style=flat-square&labelColor=211B42&logo=postgresql&logoColor=DDD7F4" alt="Data in PostgreSQL"></a>
-  <a href="pom.xml"><img src="https://img.shields.io/badge/Maven-build-DDD7F4?style=flat-square&labelColor=211B42&logo=apachemaven&logoColor=DDD7F4" alt="Built with Maven"></a>
-  <a href="compose.yaml"><img src="https://img.shields.io/badge/Docker-run-DDD7F4?style=flat-square&labelColor=211B42&logo=docker&logoColor=DDD7F4" alt="Runs in Docker"></a>
-  <a href=".flox/env/manifest.toml"><img src="https://img.shields.io/badge/Flox-dev%20env-DDD7F4?style=flat-square&labelColor=211B42" alt="Developed and checked with Flox"></a>
-  <a href="LICENSE"><img src="https://img.shields.io/badge/PolyForm%20Shield%201.0.0-license-DDD7F4?style=flat-square&labelColor=211B42" alt="PolyForm Shield 1.0.0 license"></a>
+  <a href="src"><img src="https://img.shields.io/badge/Java%2022-code-FFCDB8?style=flat-square&labelColor=17121F&logo=openjdk&logoColor=FFCDB8" alt="Written in Java 22"></a>
+  <a href="pom.xml"><img src="https://img.shields.io/badge/Spring%20Boot%203-server-FFCDB8?style=flat-square&labelColor=17121F&logo=springboot&logoColor=FFCDB8" alt="Runs on Spring Boot 3"></a>
+  <a href="src/main/resources/schema.sql"><img src="https://img.shields.io/badge/PostgreSQL-data-FFCDB8?style=flat-square&labelColor=17121F&logo=postgresql&logoColor=FFCDB8" alt="Data in PostgreSQL"></a>
+  <a href="pom.xml"><img src="https://img.shields.io/badge/Maven-build-FFCDB8?style=flat-square&labelColor=17121F&logo=apachemaven&logoColor=FFCDB8" alt="Built with Maven"></a>
+  <a href="compose.yaml"><img src="https://img.shields.io/badge/Docker-run-FFCDB8?style=flat-square&labelColor=17121F&logo=docker&logoColor=FFCDB8" alt="Runs in Docker"></a>
+  <a href=".flox/env/manifest.toml"><img src="https://img.shields.io/badge/Flox-dev%20env-FFCDB8?style=flat-square&labelColor=17121F" alt="Developed and checked with Flox"></a>
+  <a href="LICENSE"><img src="https://img.shields.io/badge/PolyForm%20Shield%201.0.0-license-FFCDB8?style=flat-square&labelColor=17121F" alt="PolyForm Shield 1.0.0 license"></a>
 </p>
 
 The API behind Daily Coding Problem: it serves problems and study plans from PostgreSQL.
