@@ -76,7 +76,7 @@ class PagedJobsTest {
 		run("generate_unsubscribe_token");
 
 		assertEquals(SUBSCRIBERS, jdbc.queryForObject("SELECT COUNT(*) FROM users " +
-			"WHERE unsubscribe_token NOT LIKE 'made-up-%' AND unsubscribe_token_expires_at > LOCALTIMESTAMP", Integer.class));
+			"WHERE unsubscribe_token NOT LIKE 'made-up-%' AND unsubscribe_token_expires_at > LOCALTIMESTAMP + INTERVAL '60 days'", Integer.class));
 	}
 
 	@Test

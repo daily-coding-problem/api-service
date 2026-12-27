@@ -40,7 +40,7 @@ public class SubscriptionService {
 	public void register(String email, String timezone) {
 		Timestamp now = Timestamp.valueOf(LocalDateTime.now());
 		User savedUser = userService.addSubscriber(email, timezone, now, TokenUtil.generateSecureToken(),
-			Timestamp.valueOf(LocalDateTime.now().plusDays(7)));
+			TokenUtil.unsubscribeTokenExpiry());
 
 		if (savedUser == null) {
 			return;

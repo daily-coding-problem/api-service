@@ -122,6 +122,8 @@ The daily job records an email as sent only when the mail-service confirms it. A
 
 After the last round, or when this service restarts before one, the next daily run asks for the email again.
 
+The unsubscribe link in an email works for 90 days after the last email that subscriber was sent, because every email renews it. The United States asks for at least 30 days after an email is sent, and Canada for 60.
+
 ## Running Tests
 
 Run the checks with a local check runner, from inside this repository's [Flox](https://flox.dev) environment (`flox activate`):
