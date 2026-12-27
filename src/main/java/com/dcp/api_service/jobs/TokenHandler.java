@@ -13,7 +13,6 @@ import org.springframework.data.domain.PageRequest;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
 
-import java.sql.Timestamp;
 import java.time.LocalDateTime;
 
 @Component
@@ -67,7 +66,7 @@ public class TokenHandler implements JobHandler {
 			batchProcessingService.processBatch(usersWithExpiredTokens, user -> {
 				String unsubscribeToken = TokenUtil.generateSecureToken();
 				user.setUnsubscribeToken(unsubscribeToken);
-				user.setUnsubscribeTokenExpiresAt(Timestamp.valueOf(LocalDateTime.now().plusDays(7)));
+				user.setUnsubscribeTokenExpiresAt(TokenUtil.unsubscribeTokenExpiry());
 				logger.info("Regenerated token for user: {}. New token expires at: {}", user.getId(), user.getUnsubscribeTokenExpiresAt());
 			});
 

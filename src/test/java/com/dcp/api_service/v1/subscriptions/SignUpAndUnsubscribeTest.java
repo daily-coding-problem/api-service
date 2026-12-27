@@ -202,7 +202,7 @@ class SignUpAndUnsubscribeTest {
 		jdbc.update("INSERT INTO leetcode.study_plan_problems (study_plan_id, problem_id) " +
 			"SELECT s.id, p.id FROM leetcode.study_plans s, leetcode.problems p " +
 			"WHERE s.slug = 'leetcode-75' AND p.question_id = ?", MADE_UP_QUESTION);
-		// A link about to die: sending must give it another week
+		// A link about to die: sending must renew it
 		jdbc.update("UPDATE users SET unsubscribe_token_expires_at = LOCALTIMESTAMP + INTERVAL '1 minute' WHERE id = ?", id);
 		String token = tokenOf(id);
 
@@ -221,9 +221,13 @@ class SignUpAndUnsubscribeTest {
 		userProblemService.processUserProblem(userRepository.findByEmail(email), new HashMap<>());
 
 		mail.verify();
-		assertTrue(jdbc.queryForObject("SELECT unsubscribe_token_expires_at > LOCALTIMESTAMP + INTERVAL '6 days' " +
-			"FROM users WHERE id = ?", Boolean.class, id));
+		assertTrue(linkOutlastsTheLaw(id));
 		mockMvc.perform(post(UNSUBSCRIBE + "?token=" + token)).andExpect(status().isOk());
+	}
+
+	@Test
+	void aNewSubscribersLinkOutlastsTheLaw() throws Exception {
+		assertTrue(linkOutlastsTheLaw(signUp(newAddress())));
 	}
 
 	@Test
@@ -267,6 +271,12 @@ class SignUpAndUnsubscribeTest {
 
 	private String tokenOf(long id) {
 		return jdbc.queryForObject("SELECT unsubscribe_token FROM users WHERE id = ?", String.class, id);
+	}
+
+	// The United States asks for 30 days after an email is sent (CAN-SPAM), Canada for 60 (CASL)
+	private boolean linkOutlastsTheLaw(long id) {
+		return jdbc.queryForObject("SELECT unsubscribe_token_expires_at > LOCALTIMESTAMP + INTERVAL '60 days' " +
+			"FROM users WHERE id = ?", Boolean.class, id);
 	}
 
 	private int rows(String table, long userId) {

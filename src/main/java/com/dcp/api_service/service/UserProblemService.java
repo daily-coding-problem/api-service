@@ -135,10 +135,10 @@ public class UserProblemService {
 		unconfirmed.remove(user.getId());
 	}
 
-	// Stored before the email leaves, so the link in it works for a week from now. False when they have unsubscribed
+	// Stored before the email leaves, so the link in it works for as long as a new one. False when they have unsubscribed
 	private boolean renewUnsubscribeToken(User user) {
 		Timestamp now = Timestamp.valueOf(LocalDateTime.now());
-		Timestamp expiresAt = Timestamp.valueOf(LocalDateTime.now().plusDays(7));
+		Timestamp expiresAt = TokenUtil.unsubscribeTokenExpiry();
 		String token = user.getUnsubscribeToken();
 
 		if (token == null || user.getUnsubscribeTokenExpiresAt().before(now)) {
